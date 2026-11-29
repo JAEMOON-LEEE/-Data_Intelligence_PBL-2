@@ -1,0 +1,83 @@
+{
+  "version": "ko-1.2.0",
+  "encoding": "UTF-8-SIG",
+  "unit": "리뷰 한 건",
+  "null_marker": "NULL",
+  "columns": {
+    "review_id": {
+      "type": "string",
+      "nullable": false,
+      "description": "원본 고유 식별자"
+    },
+    "review_text": {
+      "type": "string",
+      "nullable": false,
+      "description": "원본 본문 해시와 대조한 인명 구간 및 이메일 주소를 가린 뒤 NFC와 수평 공백을 정리함. 조사, 기존 마커, 의료 표현, 줄바꿈과 이모지를 보존"
+    },
+    "review_ai_score": {
+      "type": "decimal | NULL",
+      "nullable": true,
+      "description": "사이트의 리뷰별 AI 점수. 감성 정답과 구분"
+    },
+    "review_date": {
+      "type": "string | NULL",
+      "nullable": true,
+      "description": "원본 작성일 표기"
+    },
+    "review_language": {
+      "type": "string | NULL",
+      "nullable": true,
+      "description": "수집 시 언어값. reaction_only는 unknown도 허용"
+    },
+    "hospital_id": {
+      "type": "string",
+      "nullable": false,
+      "description": "원본 병원 ID"
+    },
+    "hospital_name": {
+      "type": "string | NULL",
+      "nullable": true,
+      "description": "원본 병원명"
+    },
+    "department": {
+      "type": "string | NULL",
+      "nullable": true,
+      "description": "원본 진료과"
+    },
+    "address": {
+      "type": "string | NULL",
+      "nullable": true,
+      "description": "원본 주소"
+    },
+    "event_mentioned": {
+      "type": "boolean string | NULL",
+      "nullable": true,
+      "description": "원본 이벤트 언급 여부"
+    },
+    "event_type": {
+      "type": "string | NULL",
+      "nullable": true,
+      "description": "원본 이벤트 유형"
+    },
+    "collected_at": {
+      "type": "ISO 8601 string | NULL",
+      "nullable": true,
+      "description": "원본 수집 시각"
+    },
+    "text_kind": {
+      "type": "enum",
+      "nullable": false,
+      "description": "ko_text 또는 reaction_only"
+    },
+    "morphs_by_sentence": {
+      "type": "JSON array",
+      "nullable": false,
+      "description": "문장별 {start,end,text,tokens}. start·end는 review_text의 문자 위치이며 끝은 제외한다. text는 그 구간에서 대괄호 마스킹 표지를 빼고 공백을 정리한 문장이다. tokens는 해당 표지 범위와 겹치는 토큰을 뺀 [형태소, Kiwi 품사, 표제어] 배열이다. 표지만 있던 문장도 순서를 유지하며 text는 빈 문자열이다. reaction_only는 []"
+    },
+    "content_tokens_by_sentence": {
+      "type": "JSON array",
+      "nullable": false,
+      "description": "문장별 비교용 표제어. Kiwi의 XPN을 붙어 있는 어근과 결합하고, 분리 표기는 확인한 합성어에 한해 결합함. 나머지 접두사는 독립 토큰으로 유지. 조사·어미와 마커 제외. reaction_only는 []"
+    }
+  }
+}

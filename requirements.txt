@@ -1,0 +1,5 @@
+kiwipiepy==0.25.1
+kiwipiepy_model==0.25.0
+numpy==2.5.5
+playwright==1.65.2
+regex==2026.9.3
