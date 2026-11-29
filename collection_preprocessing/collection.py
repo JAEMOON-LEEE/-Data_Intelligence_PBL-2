@@ -33,8 +33,15 @@ NULL = "NULL"
 MAX_REVIEWS = 40
 FIELDS = (
     "review_id", "review_text", "review_ai_score", "review_date", "review_language",
-    "hospital_id", "hospital_name", "department", "address", "hospital_url",
-    "review_count", "event_id", "event_mentioned", "event_type", "collected_at",
+    "hospital_id", "hospital_name", "department", "address",
+    "event_mentioned", "event_type", "collected_at",
+)
+EVENT_TYPES = {'할인', '프로모션', '기타'}
+EVENT_PATTERNS = (
+    ('할인', r'할인|쿠폰|특가|페이백|\bdiscount\b|割引|折扣'),
+    ('프로모션', r'프로모션|오픈\s*(?:행사|이벤트)|(?:리뷰|후기|영수증|개원|증정)\s*이벤트|'
+                 r'첫\s*방문\s*이벤트|증정\s*행사|리뷰.{0,12}사은품|사은품.{0,12}리뷰|\bpromotion\b'),
+    ('기타', r'이벤트|경품\s*행사|기념\s*행사|(?:리뉴얼|재개원)\s*(?:행사|기념)'),
 )
 HOSPITAL_LINKS = 'a:has(.search-hospital-text):visible'
 ROW_SELECTOR = '.detail-reviews .detail-review-row:visible'
@@ -101,53 +108,47 @@ def language(text):
     return groups.most_common(1)[0][0] if groups.total() else 'unknown'
 
 
+EMAIL_ADDRESS = re.compile(
+    r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}(?![A-Za-z0-9-])",
+    re.ASCII | re.IGNORECASE,
+)
 IDENTIFIERS = re.compile(
     r"https?://\S+|\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b|(?<!\w)@[A-Za-z0-9_.-]+|"
     r"(?<!\d)\d{6}[-– ]?[1-8]\d{6}(?!\d)|"
     r"(?<!\d)(?:\+?82[ .-]?(?:\(0\))?[ .-]?(?:\(\d{1,2}\)|\d{1,2})|\(?0\d{1,2}\)?)[ .-]?\d{3,4}[ .-]?\d{4}(?!\d)|"
+    r"(?:연락처|전화번호)\s*[:：=]\s*[+\d(][\d() .-]*\d|"
     r"(?:이름|성명|환자번호|차트번호|예약번호|연락처|전화번호|카카오톡\s*ID|계정|생년월일|집\s*주소)\s*[:：=]\s*[^,;\n]+|"
     r"[가-힣0-9]+(?:로|길)\s+\d+(?:[-–]\d+)?(?:\s+\d+호)?|"
     r"\d{1,4}동\s*\d{1,4}호|\d{1,3}\s*(?:세|살)(?=\s|[,.]|$)|"
     r"\d{2,4}\s*(?:년|[./-])\s*\d{1,2}\s*(?:월|[./-])\s*\d{1,2}\s*일?|"
-    r"(?<![가-힣])[가-힣]{2,4}\s*(?=의사|교수(?:님)?|원장(?:님)?|선생님|간호사(?:님)?|씨\b|님께)|"
+    r"(?<![가-힣])(?P<before_title>[가-힣]{2,4})\s*(?=의사|교수(?:님)?|원장(?:님)?|선생님|간호사(?:님)?|씨\b|님께)|"
     r"\b(?:Dr\.?|Mr\.?|Ms\.?|Mrs\.?)\s+[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?",
     re.IGNORECASE,
 )
-HEALTH = re.compile(
-    r"암(?:을|이|으로|에|은|\s|$)|종양|결석|담석|진단\s*받|진단명|질환|질병|지병|병력|복용|처방|"
-    r"항암|당뇨|고혈압|갑상선|갑상샘|치질|치핵|치루|치열|맹장|충수|담낭|담도|유방|유도분만|임신|임산부|수유|"
-    r"정신질환|우울증|공황장애|자해|자살|성병|HIV|에이즈|조직\s*검사|유전자|수술(?:명|을\s*받|을?\s*했)|"
-    r"암\s*\d기|\d+\s*mg\b|생리|배변|출혈|복통|시술\s*(?:받|했)|"
-    r"\b(?:diagnos\w*|cancer|tumou?r|diabet\w*|pregnan\w*|miscarriage|gallstones?|thyroid|HIV|AIDS|"
-    r"depression|anxiety disorder|my (?:surgery|operation|medication|condition))\b|"
-    r"診断|診斷|癌症|癌|妊娠|手術|手术|懷孕|怀孕|抑郁|抑鬱|うつ病",
-    re.IGNORECASE,
+
+GENERIC_BEFORE_TITLE = re.compile(
+    r"(?:처방|복용|복통|진료|수술|상담|검사|담당|재방문|의사|간호사|원장|교수|치료)(?:은|는|이|가|을|를|도|만|한)?"
 )
 
 
 def redact(text):
-    clean = IDENTIFIERS.sub('[개인정보]', text.replace('\ufeff', ''))
-    parts = re.split(r"(\n+|(?<=[.!?。！？]) +)", clean)
-    return ''.join('[건강정보]' if HEALTH.search(part) else part for part in parts).strip()
+    # Medical vocabulary belongs to the review, including in sentences with identifiers.
+    def replacement(match):
+        if match.group('before_title') and GENERIC_BEFORE_TITLE.fullmatch(match['before_title']):
+            return match[0]
+        return '[개인정보]'
+
+    text = text.replace('\ufeff', '')
+    if '@' in text:
+        text = EMAIL_ADDRESS.sub('[개인정보]', text)
+    return IDENTIFIERS.sub(replacement, text).strip()
 
 
 def event_fields(text):
-    if not text:
-        return NULL, NULL
-    patterns = (
-        ('할인', r'할인|쿠폰|할인가|특가|페이백|\bdiscount\b|割引|折扣'),
-        ('리뉴얼', r'리뉴얼\s*(?:행사|이벤트|기념)|재개원\s*(?:행사|이벤트|기념)'),
-        ('프로모션', r'프로모션|오픈\s*이벤트|증정\s*행사|리뷰\s*이벤트|\bpromotion\b'),
-        ('기타', r'이벤트|경품\s*행사'),
-    )
-    if re.search(r"(?:이벤트|할인)(?:인지|인지는|일지도)|할인\s*(?:같|인 듯)", text):
-        return NULL, NULL
-    for kind, pattern in patterns:
+    for kind, pattern in EVENT_PATTERNS:
         if re.search(pattern, text, re.I):
-            return 'true', kind
-    if re.search(r'리뉴얼|혜택|행사|저렴|서비스로|\bdeal\b', text, re.I):
-        return NULL, NULL
-    return 'false', NULL
+            return 'TRUE', kind
+    return 'FALSE', NULL
 
 
 def make_row(hospital, card, occurrences):
@@ -164,27 +165,32 @@ def make_row(hospital, card, occurrences):
         key = hashlib.sha256(json.dumps(attrs, ensure_ascii=False).encode('utf-8')).hexdigest()
         occurrences[key] += 1
         review_id = f'local:{key}:{occurrences[key]}'
-    mentioned, kind = event_fields(body)
+    saved_body = redact(body)
+    mentioned, kind = event_fields(saved_body)
     return dict(zip(FIELDS, (
-        review_id, redact(body) or NULL, score, written, language(body), hospital['id'],
+        review_id, saved_body or NULL, score, written, language(body), hospital['id'],
         hospital['name'], hospital.get('department', '외과'), hospital.get('address') or NULL,
-        hospital.get('official_url') or NULL, str(hospital['total']) if hospital.get('total') is not None else NULL,
-        NULL, mentioned, kind, now(),
+        mentioned, kind, now(),
     ), strict=True))
 
 
-def inspect_csv(path, department='외과'):
+def inspect_csv(path, department=None):
     report = {'path': str(path), 'exists': path.is_file(), 'bytes': 0, 'columns': 0,
               'rows': 0, 'hospital_count': 0, 'duplicate_ids': 0, 'over_40': {},
-              'other_department_rows': 0, 'utf8_sig': False, 'problems': []}
+              'other_department_rows': 0, 'invalid_event_rows': 0, 'department_rows': {},
+              'utf8_sig': False, 'problems': []}
     ids, counts = {}, Counter()
     if not report['exists']:
         return report, ids, counts
-    data = path.read_bytes()
-    report['bytes'] = len(data)
-    report['utf8_sig'] = data.startswith(codecs.BOM_UTF8) and data.count(codecs.BOM_UTF8) == 1
-    if not report['utf8_sig'] or not data.endswith(b'\n'):
+    with path.open('rb') as data:
+        report['bytes'] = path.stat().st_size
+        report['utf8_sig'] = data.read(3) == codecs.BOM_UTF8
+        if report['bytes']:
+            data.seek(-1, os.SEEK_END)
+        ends_with_newline = data.read(1) == b'\n'
+    if not report['utf8_sig'] or not ends_with_newline:
         report['problems'].append('UTF-8 BOM 또는 마지막 행의 줄바꿈 오류')
+    department_rows = Counter()
     try:
         with path.open('r', encoding='utf-8-sig', newline='') as source:
             reader = csv.reader(source, strict=True)
@@ -203,13 +209,21 @@ def inspect_csv(path, department='외과'):
                 report['duplicate_ids'] += rid in ids
                 ids[rid] = hospital_id
                 counts[hospital_id] += 1
-                report['other_department_rows'] += row[7] != department
+                dept, mentioned, event_type = row[7], row[9], row[10]
+                department_rows[dept] += 1
+                report['other_department_rows'] += dept not in DEPARTMENTS or (department is not None and dept != department)
+                report['invalid_event_rows'] += not (
+                    (mentioned == 'FALSE' and event_type == NULL) or (mentioned == 'TRUE' and event_type in EVENT_TYPES)
+                )
     except (UnicodeError, csv.Error) as exc:
         report['problems'].append(f'CSV 읽기 오류 ({type(exc).__name__})')
     report['hospital_count'] = len(counts)
+    report['department_rows'] = dict(department_rows)
     report['over_40'] = {hid: n for hid, n in counts.items() if n > MAX_REVIEWS}
     if any(report[k] for k in ('over_40', 'duplicate_ids', 'other_department_rows')):
         report['problems'].append('병원당 상한, 리뷰 ID 중복 또는 대상 진료과 검증 실패')
+    if report['invalid_event_rows']:
+        report['problems'].append('event_mentioned 또는 event_type 형식 오류')
     return report, ids, counts
 
 
@@ -338,18 +352,13 @@ LIST_CARDS = r"""(links, afterUrl) => (""" + NEW_LIST_CARDS + r""")(links, after
 })"""
 
 DETAIL_METADATA = r"""() => {
-    const shown = e => !!e?.getClientRects().length && getComputedStyle(e).visibility !== 'hidden';
     const meta = document.querySelector('.detail-name-meta');
     const divider = meta?.querySelector('.detail-divider');
-    const links = [...document.querySelectorAll('a[href]')].filter(a => shown(a)
-        && /^(?:병원\s*|공식\s*)?(?:홈페이지|웹사이트)(?:\s*(?:바로가기|보기))?$/.test(a.innerText.trim())
-        && a.origin !== location.origin && /^https?:$/.test(a.protocol));
     return {name: document.querySelector('.detail-name h1')?.innerText.trim(),
         department: divider?.nextElementSibling?.innerText.trim(),
         address: document.querySelector('.detail-address > span')?.innerText.trim(),
         count: document.querySelector('.detail-reviews h2')?.innerText.trim(),
-        heroCount: meta?.innerText.match(/리뷰\s*[\d,]+/)?.[0],
-        website: links.length === 1 ? links[0].href : null};
+        heroCount: meta?.innerText.match(/리뷰\s*[\d,]+/)?.[0]};
 }"""
 
 REVIEW_CARDS = r"""(rows, range) => rows.slice(range[0], range[1]).map(row => {
@@ -552,22 +561,6 @@ class Browser:
         LOG.info('병원 목록 끝 확인 %d곳 (공개 지역 %d개, 지역 검색 고유 %d곳)', len(cards), len(groups), len(regional_ids))
         return cards
 
-    def official_site(self, candidate, hospital, address):
-        if not candidate or not address:
-            return None
-        try:
-            self.open(candidate)
-            body = self.page.locator('body').inner_text(timeout=6000)
-            compact = lambda value: re.sub(r'[^\w]', '', value).casefold()
-            road = re.search(r'\S+(?:로|길)\s+\d+(?:-\d+)?', address)
-            if road and compact(hospital['name']) in compact(body) and compact(road[0]) in compact(body):
-                return self.page.url
-        except AccessStop:
-            raise
-        except (CollectionError, self.timeout_error):
-            LOG.info('병원 %s 홈페이지 확인 불가', hospital['id'])
-        return None
-
     def collect_hospital(self, hospital, store, limit):
         self.open(hospital['url'])
         self.page.locator('.detail-name h1:visible').wait_for(timeout=10000)
@@ -579,10 +572,6 @@ class Browser:
         hospital = hospital | {'name': info['name'], 'address': info['address'],
                                'total': count_from(info['count'] or info['heroCount']),
                                'department': self.department}
-        if info['website'] and info['address']:
-            hospital['official_url'] = self.official_site(info['website'], hospital, info['address'])
-            self.open(hospital['url'])
-            self.page.locator('.detail-name h1:visible').wait_for(timeout=10000)
         rows = self.page.locator(ROW_SELECTOR)
         total = hospital['total']
         if not rows.count() and total != 0:
@@ -617,10 +606,17 @@ class Browser:
     def save_rows(self, rows, start, limit, hospital, store, occurrences):
         self.check_access()
         cards = rows.evaluate_all(REVIEW_CARDS, [start, limit])
+        pending = {}
         for card in cards:
-            if store.counts[hospital['id']] >= limit:
+            if store.counts[hospital['id']] + len(pending) >= limit:
                 break
-            store.add(make_row(hospital, card, occurrences))
+            record = make_row(hospital, card, occurrences)
+            if record["review_id"] not in store.ids:
+                pending.setdefault(record["review_id"], record)
+            elif store.ids[record["review_id"]] != hospital["id"]:
+                raise CollectionError("서로 다른 병원에서 동일한 공개 리뷰 ID 발견")
+        for record in pending.values():
+            store.add(record)
         return start + len(cards)
 
 
@@ -760,6 +756,54 @@ def run(args, path, checkpoint, start_url):
         store.close()
 
 
+def publish_combined(parts, output, departments):
+    """Merge validated department files in collection order without replacing output."""
+    ids = {}
+    counts = Counter()
+    temp = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode='w', encoding='utf-8-sig', newline='', dir=output.parent,
+            prefix=output.name + '.', suffix='.tmp', delete=False,
+        ) as target:
+            temp = Path(target.name)
+            writer = csv.DictWriter(target, fieldnames=FIELDS)
+            writer.writeheader()
+            for department, part in zip(departments, parts, strict=True):
+                if not part.is_file():
+                    raise CollectionError(f'{department} 수집 결과가 없습니다')
+                with part.open(encoding='utf-8-sig', newline='') as source:
+                    reader = csv.DictReader(source, strict=True)
+                    if reader.fieldnames != list(FIELDS):
+                        raise CollectionError(f'{department} 수집 결과의 헤더가 다릅니다')
+                    for row in reader:
+                        if row['department'] != department:
+                            raise CollectionError(f'{department} 수집 결과에 다른 진료과가 있습니다')
+                        rid, hospital_id = row['review_id'], row['hospital_id']
+                        if rid in ids:
+                            if ids[rid] != hospital_id:
+                                raise CollectionError('서로 다른 병원에서 동일한 공개 리뷰 ID 발견')
+                            continue
+                        if counts[hospital_id] >= MAX_REVIEWS:
+                            continue
+                        writer.writerow(row)
+                        ids[rid] = hospital_id
+                        counts[hospital_id] += 1
+            target.flush()
+            os.fsync(target.fileno())
+        ids.clear()
+        counts.clear()
+        report, _, _ = inspect_csv(temp)
+        if report['problems'] or set(report['department_rows']) != set(departments):
+            raise CollectionError(f'통합 CSV 검증 실패: {report["problems"]}, {report["department_rows"]}')
+        os.link(temp, output)
+        LOG.info('저장 완료 %s (%d행, %d열) %s',
+                 output, report['rows'], report['columns'], report['department_rows'])
+    finally:
+        if temp is not None:
+            temp.unlink(missing_ok=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
@@ -767,7 +811,9 @@ def main():
     mode.add_argument('--preflight-only', action='store_true', help='브라우저와 robots.txt 확인')
     mode.add_argument('--sample-only', action='store_true', help='기존 데이터와 연결되는 2곳 표본 검증만 실행')
     parser.add_argument('--channel', default='msedge', help='설치된 Chromium 채널, 예 msedge 또는 chrome')
-    parser.add_argument('--department', choices=DEPARTMENTS, default='외과', help='전국 검색의 진료과')
+    parser.add_argument('--department', choices=('all', *DEPARTMENTS), default='all',
+                        help='전국 수집 진료과. 기본값 all은 5개 진료과를 통합')
+    parser.add_argument('--output', type=Path, help='결과 CSV 경로. 기본값 raw.csv (전체 수집)')
     parser.add_argument('--by-region', action='store_true', help='공개 지역 필터를 순회해 전국 목록을 확인')
     parser.add_argument('--interval', type=float, default=1.08, help='브라우저 작업 사이 최소 초, 1초 이상')
     parser.add_argument('--local-use-confirmed', action='store_true', help='개인 PC 보관과 해당 이용 범위 확인')
@@ -777,30 +823,51 @@ def main():
     if not (args.verify or args.preflight_only or args.local_use_confirmed):
         parser.error('개인 PC 보관 및 이용 범위 확인 후 --local-use-confirmed를 지정하세요')
     root = Path.cwd().resolve()
-    stem, start_url = DEPARTMENTS[args.department]
-    path = root / f'{stem}.csv'
-    checkpoint_path = root / f'{stem}.checkpoint.json'
+    selected = tuple(DEPARTMENTS) if args.department == 'all' else (args.department,)
+    default_stem = 'raw' if args.department == 'all' else DEPARTMENTS[args.department][0]
+    if args.sample_only:
+        default_stem += '.sample'
+    output = (args.output or root / f'{default_stem}.csv').resolve()
+    work_suffix = '.sample-collection' if args.sample_only else '.collection'
+    work = output.with_name(output.name + work_suffix)
     if hasattr(sys.stdout, 'reconfigure'):
         sys.stdout.reconfigure(encoding='utf-8', errors='backslashreplace')
-    log_format = '%(asctime)s %(levelname)s %(message)s'
-    # Read-only checks must work while the collector holds the workspace lock.
-    handlers = [logging.StreamHandler(sys.stdout)]
-    if not args.verify:
-        handlers.append(logging.FileHandler(root / f'{stem}.log', encoding='utf-8'))
     logging.Formatter.converter = staticmethod(lambda _: datetime.now(KST).timetuple())
-    logging.basicConfig(level=logging.INFO, format=log_format, handlers=handlers)
+    logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s', stream=sys.stdout)
     try:
         if args.verify:
-            checkpoint = Checkpoint(checkpoint_path)
-            report, counts = report_run(path, checkpoint, args.department)
-            print(json.dumps(report | {'rows_by_hospital': counts}, ensure_ascii=False))
-            return 1 if not report['exists'] or report['problems'] else 0
-        with single_run(root):
-            checkpoint = Checkpoint(checkpoint_path)
-            result = run(args, path, checkpoint, start_url)
-            report_run(path, checkpoint, args.department)
-            return result
-    except (CollectionError, OSError, ImportError, ValueError) as exc:
+            report, _, _ = inspect_csv(output, None if args.department == 'all' else args.department)
+            print(json.dumps(report, ensure_ascii=False))
+            return 1 if not report['rows'] or report['problems'] else 0
+        with single_run(output):
+            if not args.preflight_only:
+                if output.exists():
+                    raise CollectionError(f'기존 CSV가 있습니다. 새 --output 경로를 지정하세요: {output}')
+                work.mkdir(parents=True, exist_ok=True)
+                handler = logging.FileHandler(work / 'collection.log', encoding='utf-8')
+                handler.setFormatter(logging.Formatter('%(asctime)s %(levelname)s %(message)s'))
+                LOG.addHandler(handler)
+            parts = []
+            for department in selected:
+                stem, start_url = DEPARTMENTS[department]
+                part = work / f'{stem}.part'
+                checkpoint = Checkpoint(work / f'{stem}.checkpoint.json')
+                args.department = department
+                expected = 'sample_complete' if args.sample_only else 'complete'
+                if args.preflight_only or checkpoint.state['status'] != expected:
+                    if run(args, part, checkpoint, start_url):
+                        return 1
+                if not args.preflight_only:
+                    report, counts = report_run(part, checkpoint, department)
+                    if not report['rows'] or report['problems'] or any(
+                        counts[hid] != result['rows'] for hid, result in checkpoint.state['results'].items()
+                    ):
+                        raise CollectionError(f'{department} 수집 결과나 체크포인트 검증 실패')
+                    parts.append(part)
+            if not args.preflight_only:
+                publish_combined(parts, output, selected)
+            return 0
+    except (CollectionError, OSError, ImportError, ValueError, csv.Error) as exc:
         LOG.error('%s', exc)
         return 1
 
