@@ -1,0 +1,28 @@
+# 리뷰 원문이 들어 있는 데이터 (공개 저장소에 올리지 않음)
+raw.csv
+preprocessed_ko.csv
+preprocess_log.jsonl
+data/labeling/
+data/processed/review_sentiment.parquet
+sentiment/out/tokens.parquet
+sentiment/out/koelectra_input.parquet
+sentiment/out/pred_test_*.parquet
+sentiment/out/error_analysis*.json
+sentiment/out/inspect_report.json
+
+# 다시 만들 수 있는 중간 산출물
+sentiment/out/split_ids.parquet
+sentiment/out/probs/
+sentiment/out/lr_model.joblib
+
+# 학습된 모델 (GitHub 100MB 제한 초과)
+sentiment/out/koelectra/
+sentiment/out/kobert/
+*.safetensors
+*.pt
+
+# 실행 기록·환경
+*.log
+__pycache__/
+.ipynb_checkpoints/
+.claude/

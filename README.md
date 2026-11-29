@@ -25,3 +25,14 @@ python preprocess_ko.py
 수집 결과는 `raw.csv`에 저장됩니다. 전처리는 이 파일을 읽어 `preprocessed_ko.csv`와 실행 기록인 `preprocess_log.jsonl`을 생성합니다. 새로 수집한 리뷰는 사이트 상태에 따라 달라질 수 있습니다.
 
 `preprocess_schema.json`은 입출력 CSV의 열 구조를 정의합니다. `개인정보_잔존후보_점검.csv`는 헤더만 포함한 템플릿입니다. 기본 실행에는 스크립트의 자동 가림이 적용되며, 검토한 가림 범위를 CSV에 추가하면 전처리에서 함께 적용됩니다.
+
+## 감성 분석과 대시보드
+
+감성 분석 코드는 `sentiment/`, 대시보드는 `dashboard/app.py`에 있습니다. KNU 감성사전(규칙 기반), TF-IDF + 로지스틱 회귀, KoELECTRA·KoBERT 미세조정을 같은 test셋에서 비교합니다. 실행 순서와 결과는 `sentiment/README.md`와 `sentiment/sentiment_comparison.ipynb`에 정리되어 있습니다.
+
+리뷰 원문이 들어 있는 파일(`raw.csv`, `preprocessed_ko.csv`, 토큰·예측 결과)과 학습된 모델은 저장소에 올리지 않습니다. 저장소에는 대시보드에 필요한 지역·병원·진료과 단위 집계 결과만 포함되어 있습니다.
+
+```sh
+python -m pip install -r sentiment/requirements.txt
+streamlit run dashboard/app.py
+```

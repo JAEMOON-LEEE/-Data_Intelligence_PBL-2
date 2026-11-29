@@ -1,0 +1,6 @@
+dataset,용도,출처(URL),수집일,라이선스,비고
+KNU 한국어 감성사전 (SentiWord_info.json),규칙·사전 기반 감성분석,https://github.com/park1200656/KnuSentiLex,2026-11-29,저장소에 라이선스 명시 없음(GitHub license=null) — 학술 목적 사용·출처 표기,"군산대 KnuSentiLex, 14,854 항목, 극성 -2~+2"
+시군구 경계 GeoJSON (skorea-municipalities-2018-geo.json),choropleth 지도,https://github.com/southkorea/southkorea-maps (kostat/2018/json),2026-11-29,공공누리 제1유형(출처표시) — 원자료 통계청 SGIS,"2018 행정구역 기준. 이후 개편(강원·전북 특별자치도, 군위군 대구 편입, 인천 2026 개편, 전남광주통합특별시)은 sentiment/geo.py에서 2018 경계로 환원"
+시도 경계 GeoJSON (skorea-provinces-2018-geo.json),choropleth 지도,https://github.com/southkorea/southkorea-maps (kostat/2018/json),2026-11-29,공공누리 제1유형(출처표시) — 원자료 통계청 SGIS,
+KoELECTRA-base-v3 (monologg/koelectra-base-v3-discriminator),감성분석 파인튜닝 기반 모델,https://huggingface.co/monologg/koelectra-base-v3-discriminator,2026-11-29,Apache-2.0,
+지도 배경 타일 (OpenStreetMap),Folium 마커 지도 배경,https://www.openstreetmap.org/copyright,대시보드 실행 시 실시간 로드,ODbL(데이터)·CC BY-SA(타일) — 지도에 출처 표기됨,
