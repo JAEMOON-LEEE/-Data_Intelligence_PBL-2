@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 import unicodedata
 from collections import Counter
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import regex
@@ -34,6 +35,7 @@ EMOJI = regex.compile(EMOJI_SEQUENCE)
 # Korean reviews also use ~ and ^^ around emoji.
 DECORATION = regex.compile(r"[\s\p{P}~^]*")
 FIELDS = [*SOURCE_FIELDS, "morphs_by_sentence", "content_tokens_by_sentence"]
+KST = timezone(timedelta(hours=9))
 
 
 def is_emoji_only(text):
@@ -121,6 +123,7 @@ def run(source, output):
         raise ValueError("원본과 결과 경로는 서로 달라야 합니다.")
     input_hash = sha256_file(source)
     input_rows = 0
+    excluded = {"duplicate": 0, "not_emoji_only": 0}
     seen = {}
     temp = None
     saved = 0
@@ -138,10 +141,12 @@ def run(source, output):
                 if rid in seen:
                     if signature != seen[rid]:
                         raise ValueError(f"Conflicting source records for ID {rid!r}")
+                    excluded["duplicate"] += 1
                     continue
                 seen[rid] = signature
                 text = normalize(row["review_text"])
                 if not is_emoji_only(text):
+                    excluded["not_emoji_only"] += 1
                     continue
                 record = dict(row, review_text=text, review_language="emoji",
                               event_mentioned="FALSE", event_type="NULL",
@@ -159,18 +164,23 @@ def run(source, output):
         output_hash = sha256_file(temp)
         try:
             os.link(temp, output)
+            output_action = "created"
         except FileExistsError:
             if sha256_file(output) != output_hash:
                 raise FileExistsError(f"다른 결과가 이미 있습니다. 새 --output 경로를 지정하세요. ({output})") from None
+            output_action = "identical_existing"
     finally:
         if temp is not None:
             temp.unlink(missing_ok=True)
 
     return {
         "input_rows": input_rows,
+        "saved_rows": saved,
+        "excluded": excluded,
         "input_sha256": input_hash,
         "output": str(output.resolve()),
         "output_sha256": output_hash,
+        "output_action": output_action,
         "validation": validation,
     }
 
@@ -179,8 +189,34 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", type=Path, default=ROOT / "raw.csv")
     parser.add_argument("--output", type=Path, default=ROOT / "preprocessed_emoji.csv")
+    parser.add_argument("--log", type=Path, default=ROOT / "preprocess_log_emoji.jsonl",
+                        help="실행 결과를 누적 기록할 JSONL 파일")
     args = parser.parse_args()
-    print(json.dumps(run(args.input, args.output)))
+    paths = [path.resolve() for path in (args.input, args.output, args.log)]
+    if len(set(paths)) != 3 or (
+        args.log.exists() and any(path.exists() and args.log.samefile(path) for path in (args.input, args.output))
+    ):
+        parser.error("원본·결과·로그에 서로 다른 파일 경로를 지정하세요")
+
+    report = {
+        "started_at": datetime.now(KST).isoformat(timespec="seconds"),
+        "input": str(paths[0]),
+        "output": str(paths[1]),
+        "script_sha256": sha256_file(Path(__file__)),
+        "schema_sha256": sha256_file(SCHEMA_PATH),
+    }
+    with args.log.open("a", encoding="utf-8", newline="\n") as log:
+        try:
+            report.update(run(args.input, args.output), status="verified")
+        except BaseException as exc:
+            report.update(status="failed", error=f"{type(exc).__name__}: {exc}")
+            raise
+        finally:
+            report["finished_at"] = datetime.now(KST).isoformat(timespec="seconds")
+            log.write(json.dumps(report, ensure_ascii=False, separators=(",", ":")) + "\n")
+            log.flush()
+            os.fsync(log.fileno())
+    print(json.dumps(report, ensure_ascii=True))
 
 
 if __name__ == "__main__":
