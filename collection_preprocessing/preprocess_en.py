@@ -15,7 +15,7 @@ import regex
 import spacy
 from lingua import Language, LanguageDetectorBuilder
 
-from preprocessed_emoji import SOURCE_DEPARTMENTS, normalize, restrict_output, sha256_file
+from preprocess_emoji import SOURCE_DEPARTMENTS, normalize, restrict_output, sha256_file
 from preprocess_ko import (
     EMAIL_ADDRESS, event_type, is_advertisement, mask_private_identifiers,
     review_name_patterns, timestamp,
@@ -250,7 +250,7 @@ def run(source, output):
         "output_sha256": sha256_file(output),
         "script_sha256": sha256_file(Path(__file__)),
         "shared_preprocess_sha256": sha256_file(ROOT / "preprocess_ko.py"),
-        "shared_source_sha256": sha256_file(ROOT / "preprocessed_emoji.py"),
+        "shared_source_sha256": sha256_file(ROOT / "preprocess_emoji.py"),
         "empty_text_clean": sum(not row["text_clean"] for row in rows),
         "missing_event_mentioned": sum(not row["event_mentioned"] for row in rows),
         "verified": True,

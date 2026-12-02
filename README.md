@@ -35,7 +35,7 @@ python collection.py --local-use-confirmed
 ```sh
 python preprocess_ko.py
 python preprocess_en.py
-python preprocessed_emoji.py
+python preprocess_emoji.py
 ```
 
 | 구분 | 처리 내용 | 결과 CSV | 실행 로그 |

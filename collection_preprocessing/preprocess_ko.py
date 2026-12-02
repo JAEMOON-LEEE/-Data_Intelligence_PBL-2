@@ -16,7 +16,7 @@ from pathlib import Path
 
 import regex
 
-from preprocessed_emoji import (
+from preprocess_emoji import (
     EMOJI_SEQUENCE, MASK, ROOT, SCHEMA, SCHEMA_PATH, SOURCE_DEPARTMENTS,
     is_emoji_only, normalize, restrict_output, sha256_file, source_rows,
 )
@@ -802,7 +802,7 @@ def run(source, output, log, workers):
               "verified_bodies_sha256": sha256_file(VERIFIED_BODIES) if VERIFIED_BODIES.is_file() else None,
               "email_pattern": EMAIL_ADDRESS.pattern,
               "script_sha256": sha256_file(Path(__file__)), "schema_sha256": sha256_file(SCHEMA_PATH),
-              "shared_preprocess_sha256": sha256_file(ROOT / "preprocessed_emoji.py"),
+              "shared_preprocess_sha256": sha256_file(ROOT / "preprocess_emoji.py"),
               "input": str(source.resolve()), "output": str(output.resolve()), "command": subprocess.list2cmdline([sys.executable, *sys.argv]),
               "python": platform.python_version(), "packages": {p: version(p) for p in PACKAGES},
               "kiwi_model_type": "cong", "workers": workers, "input_rows": 0,
