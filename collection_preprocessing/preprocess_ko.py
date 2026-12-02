@@ -875,7 +875,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", type=Path, default=ROOT / "raw.csv")
     parser.add_argument("--output", type=Path, default=ROOT / "preprocessed_ko.csv")
-    parser.add_argument("--log", type=Path, default=SCHEMA_PATH.with_name("preprocess_log.jsonl"))
+    parser.add_argument("--log", type=Path, default=SCHEMA_PATH.with_name("preprocess_log_ko.jsonl"))
     parser.add_argument("--workers", type=int, default=4)
     args = parser.parse_args()
     run(args.input, args.output, args.log, args.workers)
