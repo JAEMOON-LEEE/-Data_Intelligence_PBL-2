@@ -3,6 +3,7 @@
 사용: python 04_score_and_aggregate.py                 (비교 노트북이 정한 out/final_model.json의 모델)
       python 04_score_and_aggregate.py --model lr      (koelectra / kobert / lr 직접 지정. 큰 모델은 GPU 필요)
 입력: out/tokens.parquet, out/text_masked.parquet(이름 가린 원문), out/lr_model.joblib(키워드 추출용, 비교 노트북 4번),
+      out/koelectra_all.parquet(큰 모델이 최종일 때 Colab에서 계산한 전체 리뷰 확률; 있으면 GPU 불필요),
       out/koelectra 또는 out/kobert(큰 모델 노트북이 저장), ../raw.csv(시간·지역·병원 메타)
 출력 (../data/processed/)
 - review_sentiment.parquet : 리뷰별 부정확률·예측·시간·지역·진료과·이벤트
@@ -51,11 +52,17 @@ if args.model is None and not args.reuse:
     print("final_model.json →", args.model)
 meta = pd.read_csv(BASE / "raw.csv", dtype=str, keep_default_na=False,
                    usecols=["review_id", "review_ai_score", "review_date", "hospital_id",
-                            "hospital_name", "department", "address", "event_mentioned", "event_type"])
+                            "hospital_name", "department", "address"])
+# 이벤트 컬럼과 text_kind는 전처리본에만 채워져 있음 (raw.csv의 event_*는 전부 NULL)
+pre = pd.read_csv(BASE / "preprocessed_ko.csv", dtype=str, keep_default_na=False,
+                  usecols=["review_id", "event_mentioned", "event_type", "text_kind"])
 text = pd.read_parquet(OUT / "text_masked.parquet")[["review_id", "review_text"]]   # 이름을 가린 원문 (모델 입력·화면 표시)
 tok = pd.read_parquet(OUT / "tokens.parquet")
-df = tok.merge(meta, on="review_id").merge(text, on="review_id")  # 전처리본에 있는 리뷰 기준
-print("rows", len(df))
+df = tok.merge(meta, on="review_id").merge(pre, on="review_id").merge(text, on="review_id")  # 전처리본에 있는 리뷰 기준
+# 'ㅇ', 'ㅎㅎ'처럼 반응만 있는 리뷰는 텍스트 근거가 없어 감성 집계에서 제외 (학습·평가에서도 빈 토큰으로 빠짐)
+n_reaction = int(df.text_kind.eq("reaction_only").sum())
+df = df[~df.text_kind.eq("reaction_only")].reset_index(drop=True)
+print("rows", len(df), "| reaction_only 제외", n_reaction)
 
 # ---------- 1. 전체 리뷰 점수 ----------
 lrm = joblib.load(OUT / "lr_model.joblib")
@@ -65,6 +72,13 @@ if args.reuse:
     args.model = json.loads((PROC / "scoring_info.json").read_text(encoding="utf-8"))["model"]
 elif args.model == "lr":
     df["prob_neg"] = lrm["lr"].predict_proba(lrm["vec"].transform(df.tokens))[:, 1]
+elif (OUT / f"{args.model}_all.parquet").exists():
+    # 큰 모델 노트북(Colab GPU)이 미리 계산한 전체 리뷰 부정 확률 → GPU 없이 집계
+    pre_p = pd.read_parquet(OUT / f"{args.model}_all.parquet")
+    df = df.merge(pre_p, on="review_id", how="left")
+    missing = int(df.prob_neg.isna().sum())
+    assert missing == 0, f"{args.model}_all.parquet 에 없는 리뷰 {missing}건 → 01 실행 후 만든 text_masked.parquet 로 노트북을 다시 실행"
+    print(f"{args.model}_all.parquet 의 확률 사용 ({len(pre_p):,}건)")
 else:
     import torch
     from transformers import AutoModelForSequenceClassification, AutoTokenizer
@@ -259,6 +273,6 @@ def simplify(src, dst, step):
 
 simplify(geo.GJ_SGG, PROC / "sgg_simplified.geojson", 8)
 simplify(geo.GJ_SIDO, PROC / "sido_simplified.geojson", 12)
-json.dump({"model": args.model, "threshold": thr, "n_reviews": len(df), "neg_words": len(neg_words)},
+json.dump({"model": args.model, "threshold": thr, "n_reviews": len(df), "excluded_reaction_only": n_reaction, "neg_words": len(neg_words)},
           open(PROC / "scoring_info.json", "w", encoding="utf-8"), ensure_ascii=False)
 print("done; neg rate", df.pred_neg.mean(), "hospitals", len(hosp), "sgg", len(regt))
