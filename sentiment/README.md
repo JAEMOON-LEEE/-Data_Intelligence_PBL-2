@@ -1,99 +1,98 @@
 # 감성 분석 · 시각화/대시보드 파트 (PBL 모듈 #2)
 
-병원 리뷰(raw 978,961건, 한국어 전처리본 926,638건)로 **감성 모델 비교 → 최종 모델 선정 → 전체 리뷰 감성 점수 → 시간·지역·진료과 집계 → Streamlit 대시보드**까지 수행한다.
+리뷰드 **성형외과·피부과 리뷰**(raw 143,845건, 한국어 전처리본 139,839건)로
+**이름 마스킹 → 약한 라벨·분할 → 감성 모델 비교 → 최종 모델 선정 → 전체 리뷰 감성 점수 → 지역·시술 집계 → Streamlit 대시보드**까지 수행한다.
 
-도메인 대응: 음식점(매장) → **병원**, 지자체 → **시군구**, 브랜드 → **진료과**
+- 감성 모델은 성형외과·피부과를 **합쳐서 학습**한다 (성형외과만으로는 부정 리뷰가 701건뿐)
+- 지역별 시술 특화 분석은 **성형외과 리뷰만** 쓴다 (`04_score_and_aggregate.py` 에서 진료과로 거름)
 
 ## 폴더 구조
 
 ```
 PBL#2/
-├─ raw.csv, preprocessed_ko.csv          # 팀 공용 입력 (전처리 담당 산출물)
+├─ raw.csv, preprocessed_ko.csv          # 팀 공용 입력 (수집·전처리 담당 산출물)
 ├─ data/
 │  ├─ external/                          # KNU 감성사전, 행정구역 GeoJSON (출처: data/metadata_external.csv)
-│  ├─ processed/                         # 대시보드 입력 (07 스크립트 산출물)
-│  ├─ labeling/                          # 수작업 라벨 검수용 300건
-│  └─ metadata_external.csv
-├─ sentiment/                            # ← 이 파트 코드
-│  ├─ 01_inspect_and_parquet.py          # 전처리본 청크 점검 + review_id·tokens parquet
-│  ├─ 02_compare_models.py               # 약한 라벨·중복 제거·분할 + 자체 사전 / TF-IDF+LR / BiLSTM
-│  ├─ 03_add_nb.py                       # TF-IDF+나이브베이즈 (교재 8장)
-│  ├─ 04_knu_lexicon.py                  # KNU 한국어 감성사전 (규칙·사전 기반)
-│  ├─ 05_koelectra.py                    # KoELECTRA-base 파인튜닝 (GPU)
-│  ├─ 06_lr_final_and_errors.py          # LR 최종 모델 저장, 오류·편향 분석, 수작업 라벨 샘플
-│  ├─ 07_score_and_aggregate.py          # 전체 리뷰 점수 + 대시보드 집계 + 경량 GeoJSON
-│  ├─ geo.py / features.py               # 주소→시군구 매핑 / 공통 n-gram 함수
-│  ├─ requirements.txt
-│  └─ out/                               # 결과표(results.md/json), 오류 분석, 모델 파일
-└─ dashboard/app.py                      # Streamlit 대시보드
+│  ├─ labeling/                          # 사람 라벨 표본·라벨 (리뷰 원문 포함 → 공개 저장소 제외)
+│  └─ processed/                         # 대시보드 입력 (04 스크립트 산출물)
+├─ sentiment/
+│  ├─ 01_mask_tokens.py                  # [1] 의료진·직원 이름 [이름]으로 가림 → tokens.parquet, text_masked.parquet
+│  ├─ 02_make_split.py                   # [2] 약한 라벨(AI 점수) + 토큰열 중복 제거 + 80/10/10 층화 분할
+│  ├─ 03_make_label_sample.py            # [3] test셋에서 사람 라벨 표본 400건 추출 (한 번만)
+│  ├─ sentiment_comparison.ipynb         # ★ 메인: KNU vs TF-IDF+LR vs 큰 모델 대표, 오류·편향 분석, 선정
+│  ├─ sentiment_koelectra.ipynb          # 큰 모델 후보 ① (GPU)
+│  ├─ sentiment_kobert.ipynb             # 큰 모델 후보 ② (GPU)
+│  ├─ 04_score_and_aggregate.py          # [4] 최종 모델로 전체 리뷰 점수 + 대시보드 집계
+│  ├─ mask_names.py                      # 이름 마스킹 규칙
+│  ├─ procedures.py                      # 시술 키워드 사전·태깅·특화도
+│  ├─ geo.py / features.py               # 주소→시군구 / 1~2gram 함수
+│  └─ out/                               # 분할·예측·결과표·모델
+└─ dashboard/app.py
 ```
 
-## 실행 순서 (PBL#2 폴더 기준)
+## 실행 순서 (sentiment 폴더에서)
 
 ```powershell
-pip install -r sentiment/requirements.txt          # GPU torch 설치법은 파일 안 주석 참고
-cd sentiment
-python 01_inspect_and_parquet.py                   # ~2분
-python 02_compare_models.py                        # ~30분 (BiLSTM CPU 학습 포함)
-python 03_add_nb.py
-python 04_knu_lexicon.py
-python 05_koelectra.py                             # RTX 3060 6GB 기준 ~45분
-python 06_lr_final_and_errors.py
-python 07_score_and_aggregate.py --model koelectra # GPU 없으면 --model lr
+pip install -r requirements.txt                 # GPU torch 설치법은 파일 안 주석 참고
+python 01_mask_tokens.py                        # 이름 마스킹 + 토큰 (~1분)
+python 02_make_split.py                         # 라벨·중복 제거·분할 + out/split_log.json (단계별 건수)
+# python 03_make_label_sample.py                # 표본은 이미 뽑아 라벨링 시트로 옮김 → 다시 실행하지 않음
+# 노트북
+#   1) sentiment_comparison.ipynb 0~4번      (KNU, LR — CPU 1분 이내)
+#   2) sentiment_koelectra.ipynb             → out/probs/3_koelectra.npz, out/koelectra/   (GPU)
+#   3) sentiment_kobert.ipynb                → out/probs/4_kobert.npz,  out/kobert/        (GPU)
+#   4) 라벨링 시트 '라벨링' 탭을 CSV로 내려받아 ../data/labeling/human_labels.csv 로 저장
+#   5) sentiment_comparison.ipynb 6번부터    → out/final_model.json (선정 결과)
+python 04_score_and_aggregate.py                # final_model.json의 모델로 점수·집계 (큰 모델이면 GPU)
 cd ..
 streamlit run dashboard/app.py
 ```
 
-모든 난수는 `seed=42`, 분할은 `sentiment/out/split_ids.parquet`에 고정 저장되어 모든 모델이 같은 train/valid/test를 쓴다.
+Colab에서 큰 모델을 돌릴 때는 `out/split_ids.parquet`, `out/text_masked.parquet` 두 파일만 올리면 된다.
+모든 난수는 `seed=42`이고, 세 노트북이 같은 `split_ids.parquet`를 읽어 **동일 평가 데이터**가 보장된다.
 
-## 평가 설계
+## 평가 설계 (데이터를 보기 전에 정함)
 
 | 항목 | 내용 |
 |---|---|
-| 라벨 | `review_ai_score` ≤ 3.10 → 부정, ≥ 4.50 → 긍정 (사이 30,132건 제외). **별점이 아닌 AI 점수 기반 약한 라벨**임을 한계로 명시 |
-| 중복 제거 | 토큰열이 같은 리뷰는 1건만 유지(880,837 → 485,052), 같은 토큰열에 라벨이 다른 6건 제거 |
-| 분할 | 라벨 비율 유지 80/10/10 (train 388,041 / valid 48,505 / test 48,506), 부정 4.7% |
-| 지표 | Macro-F1, 부정 Recall (+ 부정 Precision/F1, PR-AUC). 불균형 데이터라 정확도는 보조 |
-| 임계값 | 0.5 고정 결과와, valid셋에서 Macro-F1 최대 임계값 결과를 함께 보고 (test는 임계값 선택에 쓰지 않음) |
-| 수작업 검수 | `data/labeling/manual_label_sample.csv` 300건(약라벨 부정·긍정 각 150, 섞음)을 팀원이 `human_label`(1=부정, 0=긍정) 기입 → 약라벨·모델과 일치율 보고 예정 |
+| 학습 라벨 | 리뷰드 사이트 AI 점수 `< 4.0` 부정, `≥ 4.5` 긍정, 사이 제외. **사용자 별점이 아닌 AI 점수 기반 약한 라벨** |
+| 기준 근거 | 점수대별 표본: 3.5~4.0점도 뚜렷한 부정, 4.0~4.5점은 정보성·중립, 4.3~4.5점은 리뷰 0건 |
+| 중복 제거 | 토큰열이 같은 리뷰는 1건만 (학습·평가용). 분석·집계에는 전체 리뷰 사용 |
+| 분할 | 80/10/10 층화 (train 92,466 / valid 11,558 / test 11,559), 부정 7.3% |
+| 최종 정답 | **사람 라벨 395건** (test에서 AI 부정 200 + 긍정 200 층별 추출, 판단 불가 5건 제외). 층별 가중치로 실제 부정 비율에 맞게 보정 |
+| 보조 채점 | AI 라벨 test 11,559건 (순위 안정성), 중복 포함 test 17,120건 (실제 리뷰 흐름) |
+| 판정 기준 | 부정 확률 **0.5 이상이면 부정**, 모든 모델 고정 (교재 8장) |
+| 주 지표 | **부정 F1** — 교재 8장 정밀도·재현율·F1 공식에서 관심 클래스를 부정으로. 정확도는 함께 보고, Macro-F1은 보조 |
+| 선정 규칙 | 사람 라벨 부정 F1 1위. 1·2위 차이의 95% 부트스트랩 구간이 0을 포함하면 AI 라벨 test 순위로 |
+| 불균형 | 층화 분할 + 클래스 가중치 (LR `class_weight="balanced"`, 큰 모델 가중 손실). 오버샘플링은 성형외과 부정 재현율이 피부과보다 0.1 이상 낮을 때만 추가 실험 |
+| 편향 | 진료과·권역(6개)·리뷰 길이별 **부정 재현율** + 95% 윌슨 구간 |
 
-결과표: `sentiment/out/results.md` · 오류/편향 분석: `sentiment/out/error_analysis.json`
+## 단계별 건수 (보고서 '제거 기준과 전후 건수')
 
-## 비교 모델
+| 단계 | 건수 |
+|---|---|
+| raw | 143,845 (성형외과 30,034 / 피부과 113,811) |
+| 이름 마스킹 | 리뷰 3,524건에서 이름 4,118개 가림 |
+| 전처리본 | 139,839 |
+| 중립(4.0~4.5) 제외 | −2,524 |
+| 토큰 없는 리뷰 제외 (이모지만 등) | −1,032 |
+| 라벨 충돌 토큰열 제외 ('최악' 한 단어) | 1종 |
+| 토큰열 중복 제거 후 | 115,583 (부정 8,485) |
 
-| 구분 | 모델 | 근거 |
-|---|---|---|
-| 규칙·사전 | KNU 한국어 감성사전 + 부정어 반전 | 문제지 지정(한국어 규칙 기반 비교 대상) |
-| 규칙·사전 | 자체 병원 도메인 사전 | 도메인 특화 사전과 비교용 |
-| 머신러닝 | TF-IDF(1~2gram) + 로지스틱 회귀 / 나이브베이즈 | 교재 8장 |
-| 딥러닝 | BiLSTM (PyTorch) | 교재 10장 |
-| 사전학습 LM | KoELECTRA-base-v3 파인튜닝 | 문제지 지정(KoBERT/KoELECTRA 계열) |
+## 사람 라벨 (AI 활용 기록 대상)
 
-## 요약(팀원 파트) 연동 방법
+- 1~50번: 팀원(이재문)과 Claude가 각자 라벨링 → 49/50 일치, 카파 0.96 (미리 정한 기준 0.8 통과)
+- 51~400번: Claude(Opus 5.5)가 기준표로 라벨링, 팀원이 52건 검수 (판단 불가·AI 점수 불일치·섞인 리뷰·무작위 30). 충돌 시 팀원 라벨이 최종
+- 라벨링 입력은 이름을 가린 본문만, AI 점수는 숨김. 모델명·날짜·기준표·검수 건수·일치도를 **AI 활용 기록표**에 기재
 
-대시보드는 아래 파일이 있으면 요약문을 표시하고, 없으면 키워드 기반 요약 문장을 대신 보여준다.
-- `data/processed/summaries_hospital.csv` — 컬럼 `hospital_id, summary` (병원 탭 '병원 상세')
-- `data/processed/summaries_region.csv` — 컬럼 `sgg_code, summary` (지역 탭 'Key Summary', 시군구 코드는 `agg_region_total.parquet` 참고)
+## 산출물
 
-## 결과 요약 (test 48,506건, valid셋에서 고른 임계값 기준)
-
-| 모델 | Macro-F1 | 부정 Recall | 부정 Precision |
-|---|---|---|---|
-| **KoELECTRA-base 파인튜닝 (최종 선정)** | **0.985** | **0.969** | 0.973 |
-| TF-IDF+LR | 0.962 | 0.945 | 0.910 |
-| BiLSTM | 0.953 | 0.912 | 0.910 |
-| TF-IDF+NB | 0.939 | 0.881 | 0.886 |
-| 자체 도메인 사전 | 0.808 | 0.615 | 0.654 |
-| KNU 감성사전 | 0.752 | 0.520 | 0.534 |
-
-- 임계값 0.5 고정 시 KoELECTRA는 Macro-F1 0.982, 부정 Recall 0.985.
-- KoELECTRA는 마스킹된 raw 문장을, 나머지는 표제어 토큰을 입력으로 쓴다. 평가는 같은 test셋이다. GPU 시간 때문에 학습에는 부정 전부와 긍정 12만 건만 썼다.
-- 오분류 예시 상당수가 약한 라벨 오류다. 예: "유독 불친절하셨습니다"인데 긍정 라벨(AI 점수 ≥ 4.5). 자세한 내용은 `out/error_analysis_koelectra.json` 참고.
-- 대시보드의 전체 리뷰 점수(926,638건)는 KoELECTRA로 매겼고, 부정 비율은 3.6%다.
-
-## 데이터 한계 (보고서에 기재)
-
-- 병원당 리뷰가 **최대 40건(최근순)**으로 수집되어, 과거 시점일수록 표본이 적고 리뷰가 많은 병원일수록 최근에 몰린다 → 시계열은 추세 해석에 주의, 2021년 이전은 대시보드에서 제외.
-- 전처리본 `review_text`에는 raw에서 `[개인정보]/[건강정보]`로 마스킹된 내용이 풀려 있는 행이 66,560건 있다 → 이 파트의 모델 입력·대시보드에는 **raw(마스킹본) 텍스트와 토큰만** 사용했고 원문은 대시보드에 노출하지 않는다.
-- 감성 라벨이 AI 점수에서 왔으므로 모델 성능은 "AI 점수기를 얼마나 잘 따라 하는가"에 가깝다 → 수작업 검수셋으로 보완.
-- 행정구역: 2018 경계 파일을 써서 이후 개편 지역은 근사 매핑(geo.py 주석 참고).
+| 파일 | 내용 |
+|---|---|
+| `out/split_log.json`, `out/mask_log.json` | 단계별 건수 |
+| `out/knu_error_buckets_valid.csv` | KNU 오류 3갈래 (사전 단어 0개 · 부정어 오처리 · 도메인 단어 부족) |
+| `out/final_comparison_human.csv` / `_test.csv` / `_test_copies.csv` | 최종 비교 (사람 라벨 / AI 라벨 / 중복 포함) |
+| `out/final_comparison.png` | 부정 F1 막대 (사람 라벨 95% 구간 포함) |
+| `out/bias_by_department.csv` / `_region.csv` / `_length.csv` | 편향 점검 |
+| `out/final_model.json` | 선정 규칙 적용 결과 (04 스크립트가 읽음) |
+| `out/lr_model.joblib` | LR 모델 (LR 점수, 키워드 추출에 사용) |

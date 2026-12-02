@@ -1,13 +1,15 @@
 """Emotion Intelligence Dashboard — 병원 리뷰 감성 지도 (PBL 모듈 #2)
 
 실행:  streamlit run dashboard/app.py      (PBL#2 폴더에서)
-입력:  data/processed/*.parquet, *.geojson  (sentiment/07_score_and_aggregate.py 산출물)
-       sentiment/out/results.json, error_analysis.json (모델 평가)
+입력:  data/processed/*.parquet, *.geojson  (sentiment/04_score_and_aggregate.py 산출물)
+       sentiment/out/final_comparison_*.csv, bias_by_*.csv (모델 평가, sentiment_comparison.ipynb 산출물)
        data/processed/summaries_hospital.csv, summaries_region.csv (요약 담당 팀원 산출물, 있으면 표시)
 
-도메인 대응: 음식점(매장) → 병원 / 지자체 → 시군구 / 브랜드 → 진료과
+도메인 대응: 음식점(매장) → 병원 / 지자체 → 시군구 / 브랜드 → 진료과(성형외과 주제에서는 시술)
 """
 import json
+import os
+import sys
 from pathlib import Path
 
 import branca.colormap as cm
@@ -21,15 +23,22 @@ from plotly.subplots import make_subplots
 from streamlit_folium import st_folium
 
 ROOT = Path(__file__).resolve().parent.parent
-PROC = ROOT / "data" / "processed"
+BASE = Path(os.environ.get("PBL_BASE") or ROOT)  # 더미 리허설이면 그 폴더의 집계를 읽는다
+PROC = BASE / "data" / "processed"
 SOUT = ROOT / "sentiment" / "out"
+sys.path.insert(0, str(ROOT / "sentiment"))
+from procedures import PROCEDURE_COLOR, PROCEDURES, top_procedure  # noqa: E402
 
 st.set_page_config(page_title="Emotion Intelligence Dashboard — 병원 리뷰", layout="wide")
 
 # ---------- 색 규칙 (dataviz 기준) ----------
 # 진료과(범주): 고정 순서·고정 색 — 필터로 개수가 바뀌어도 색이 바뀌지 않음
-DEPT_ORDER = ["치과", "내과", "정형외과", "이비인후과", "외과"]
-DEPT_COLOR = {"치과": "#2a78d6", "내과": "#eb6834", "정형외과": "#1baf7a", "이비인후과": "#eda100", "외과": "#e87ba4"}
+DEPT_COLOR = {"치과": "#2a78d6", "내과": "#eb6834", "정형외과": "#1baf7a", "이비인후과": "#eda100", "외과": "#e87ba4",
+              "성형외과": "#6250d6"}
+# 시도 지도 라벨 위치 보정 (중심점이 다른 시도와 겹치는 곳): 경기·인천·충남
+SIDO_LABEL_POS = {"31": (37.12, 127.55), "23": (37.62, 126.35), "34": (36.5, 126.7)}
+# 특화도(크기): 한 색상 연→진
+SEQ_BLUE = [[0.0, "#f3f8fe"], [0.35, "#b6d5f8"], [0.65, "#519ced"], [1.0, "#0e3d7e"]]
 # 부정률(극성: 전국 평균보다 좋음/나쁨): 파랑 ↔ 회색(전국 평균) ↔ 빨강
 DIVERGING = [[0.0, "#1c5cab"], [0.25, "#86b6ef"], [0.5, "#f0efec"], [0.75, "#ec8f8e"], [1.0, "#b42a2a"]]
 NO_DATA = "#d9d8d4"
@@ -44,6 +53,10 @@ def load():
     d["sgg_geo"] = json.loads((PROC / "sgg_simplified.geojson").read_text(encoding="utf-8"))
     d["sido_geo"] = json.loads((PROC / "sido_simplified.geojson").read_text(encoding="utf-8"))
     d["info"] = json.loads((PROC / "scoring_info.json").read_text(encoding="utf-8"))
+    # 시술 특화 집계 (성형외과 주제). 없으면 시술 탭에 안내만 표시
+    for n in ["agg_sido_proc", "agg_sgg_proc", "agg_proc_month", "proc_keywords"]:
+        d[n] = pd.read_parquet(PROC / f"{n}.parquet") if (PROC / f"{n}.parquet").exists() else None
+    d["proc_info"] = json.loads((PROC / "proc_info.json").read_text(encoding="utf-8")) if (PROC / "proc_info.json").exists() else None
     for name, key in [("summaries_hospital", "hospital_id"), ("summaries_region", "sgg_code")]:
         p = PROC / f"{name}.csv"
         d[name] = pd.read_csv(p, dtype={key: str}).set_index(key)["summary"] if p.exists() else None
@@ -62,6 +75,11 @@ def centroids(_geo):
 
 
 D = load()
+# 진료과 목록은 데이터에서 읽는다 (성형외과만 있어도 동작). 아는 진료과는 고정 순서·고정 색
+_depts = D["agg_hospital"].department.dropna().value_counts().index.tolist()
+DEPT_ORDER = [d for d in DEPT_COLOR if d in _depts] + [d for d in _depts if d not in DEPT_COLOR]
+for _d in DEPT_ORDER:
+    DEPT_COLOR.setdefault(_d, "#8a8984")
 NAT = float((D["agg_region_total"].neg_rate * D["agg_region_total"].n).sum() / D["agg_region_total"].n.sum())
 
 
@@ -92,6 +110,8 @@ def choropleth(df, geo, loc_col, value_col, hover_name, hover_data, height=560, 
 
 # ---------- 헤더 ----------
 st.title("Emotion Intelligence Dashboard — 병원 리뷰 감성 지도")
+if (BASE / "DUMMY_DATA").exists():
+    st.warning("더미 데이터로 실행 중입니다. 화면의 수치는 실제 리뷰가 아니며 해석하면 안 됩니다.", icon="⚠️")
 info = D["info"]
 c1, c2, c3, c4 = st.columns(4)
 c1.metric("분석 리뷰 (한국어)", f"{info['n_reviews']:,}건")
@@ -101,7 +121,144 @@ c4.metric("감성 모델", {"koelectra": "KoELECTRA", "lr": "TF-IDF+LR"}[info["m
 st.caption("부정 = 선정 모델이 부정으로 분류한 리뷰. 지도 색은 전국 평균 대비 (파랑: 평균보다 긍정적, 빨강: 평균보다 부정적). "
            "※ 수집 데이터는 병원당 최근 최대 40건이라 과거 시점일수록 표본이 적습니다.")
 
-tab_h, tab_r, tab_d, tab_m = st.tabs(["🏥 병원(매장) 수준", "🗺️ 지역(시군구) 수준", "📈 진료과(브랜드) 감정 흐름", "🧪 모델 평가"])
+tab_p, tab_h, tab_r, tab_d, tab_m = st.tabs(["💉 지역별 시술 특화", "🏥 병원(매장) 수준", "🗺️ 지역(시군구) 수준",
+                                             "📈 진료과(브랜드) 감정 흐름", "🧪 모델 평가"])
+
+# =====================================================================
+# 0) 지역별 시술 특화 (성형외과)
+# =====================================================================
+with tab_p:
+    if D["agg_sido_proc"] is None:
+        st.info("시술 특화 집계가 없습니다. `sentiment/04_score_and_aggregate.py`를 다시 실행하면 생성됩니다.")
+    else:
+        PI = D["proc_info"]
+        c1, c2, c3 = st.columns([1, 2.2, 1])
+        level = c1.radio("지역 단위", ["시도", "시군구"], horizontal=True, key="p_level")
+        psel = c2.multiselect("시술 (지역 대표 시술 후보)", PROCEDURES, default=PROCEDURES, key="p_sel")
+        n_full = c3.number_input("이 건수 이상이면 가장 진하게", 50, 5000, 1000 if level == "시도" else 200, step=50, key=f"p_full_{level}",
+                                 help="지역의 시술 언급 리뷰 수가 적을수록 연하게 칠합니다. 제외하는 지역은 없습니다.")
+        if level == "시도":
+            S, keys, geo_p, name_of = D["agg_sido_proc"], ["sido_code", "sido"], D["sido_geo"], lambda d: d.sido
+        else:
+            S, keys, geo_p, name_of = D["agg_sgg_proc"], ["sgg_code", "sgg", "sido"], D["sgg_geo"], lambda d: d.sido + " " + d.sgg
+        code = keys[0]
+        st.caption(f"시술이 태깅된 리뷰 {PI['n_tagged']:,}건 (전체의 {pct(PI['tagged_rate'])}) 기준. "
+                   "특화도 = 그 지역의 시술 언급 비중 ÷ 전국의 시술 언급 비중 (1보다 크면 전국 평균보다 많이 언급). "
+                   "리뷰로 알 수 있는 것은 언급량과 만족도이며 의료 실력 자체가 아닙니다.")
+        if not psel:
+            st.info("시술을 하나 이상 선택하세요.")
+        else:
+            T = top_procedure(S, keys, psel).copy()
+            T["이름"] = name_of(T)
+            # 진하기: 시술 언급 리뷰 수(제곱근 비례) — 표본이 적은 지역은 연하게, 그래도 색은 보이게 최소 0.15
+            T["alpha"] = np.clip(np.sqrt(T.n_tagged / n_full), 0.15, 1.0)
+            left, right = st.columns([1.15, 1])
+            with left:
+                st.subheader(f"{level}별 대표 시술 (특화도 1위)")
+                fig = go.Figure()
+                for pname in PROCEDURES:  # 시술마다 고정 색, 진하기는 표본 수
+                    t = T[T.procedure == pname]
+                    if pname not in psel or t.empty:
+                        continue
+                    col = PROCEDURE_COLOR[pname]
+                    fig.add_trace(go.Choropleth(
+                        geojson=geo_p, locations=t[code], z=t.alpha, zmin=0, zmax=1, colorscale=[[0, "#ffffff"], [1, col]],
+                        showscale=False, name=pname, showlegend=True, marker_line_width=0.5, marker_line_color="#ffffff",
+                        customdata=np.stack([t["이름"], t.procedure, t.spec, t.n, t.n_tagged, t.neg_rate], axis=-1),
+                        hovertemplate="<b>%{customdata[0]}</b><br>대표 시술: %{customdata[1]} (특화도 %{customdata[2]:.2f})<br>"
+                                      "그 시술 리뷰 %{customdata[3]:,}건 / 시술 언급 리뷰 %{customdata[4]:,}건<br>"
+                                      "부정률 %{customdata[5]:.1%}<extra></extra>"))
+                if level == "시도":  # 색만으로 구분하지 않도록 시술명을 지도에 직접 표기
+                    cen = {**centroids(geo_p), **SIDO_LABEL_POS}
+                    lab = T[T[code].isin(cen)]
+                    fig.add_trace(go.Scattergeo(lon=[cen[c][1] for c in lab[code]], lat=[cen[c][0] for c in lab[code]],
+                                                text=lab.procedure, mode="text", textfont=dict(size=11, color="#0b0b0b"),
+                                                hoverinfo="skip", showlegend=False))
+                fig.update_geos(visible=False, bgcolor="rgba(0,0,0,0)", projection_type="mercator",
+                                lonaxis_range=[125.9, 129.7], lataxis_range=[33.1, 38.65])
+                fig.update_layout(height=600, margin=dict(l=0, r=0, t=0, b=0), paper_bgcolor="rgba(0,0,0,0)",
+                                  legend=dict(title="대표 시술", orientation="h", y=-0.02))
+                st.plotly_chart(fig, width="stretch")
+                st.caption(f"색 = 특화도 1위 시술, 진하기 = 그 지역의 시술 언급 리뷰 수 ({n_full:,}건 이상이면 가장 진함). "
+                           "연한 지역은 리뷰 수가 적어 참고용입니다. 흰색 = 시술 언급 리뷰 없음.")
+            with right:
+                st.subheader("시도 × 시술")
+                metric = st.radio("값", ["특화도", "부정률 (시술 평균 대비)"], horizontal=True, key="p_metric")
+                SS = D["agg_sido_proc"]
+                SS = SS[SS.procedure.isin(psel)]
+                order = SS.groupby("sido").n_tagged.first().sort_values(ascending=False).index
+                cols = [x for x in PROCEDURES if x in psel]
+                spec = SS.pivot_table(index="sido", columns="procedure", values="spec").reindex(index=order, columns=cols)
+                nn = SS.pivot_table(index="sido", columns="procedure", values="n").reindex(index=order, columns=cols).fillna(0)
+                neg = SS.pivot_table(index="sido", columns="procedure", values="neg_rate").reindex(index=order, columns=cols)
+                ylab = [f"{s} ({int(SS[SS.sido == s].n_tagged.iloc[0]):,})" for s in order]
+                if metric == "특화도":
+                    z = np.log2(spec)  # 2배와 1/2배가 같은 거리로 보이도록 log
+                    fig = go.Figure(go.Heatmap(z=z.values, x=cols, y=ylab, colorscale=SEQ_BLUE, zmin=-1, zmax=1.2, xgap=2, ygap=2,
+                                               text=spec.round(2).astype(str).replace("nan", "").values, texttemplate="%{text}",
+                                               customdata=nn.values, colorbar=dict(title="특화도", tickvals=[-1, 0, 1], ticktext=["0.5", "1", "2"]),
+                                               hovertemplate="%{y} · %{x}<br>특화도 %{text}<br>리뷰 %{customdata:,.0f}건<extra></extra>"))
+                else:
+                    dev = neg - (SS.groupby("procedure").apply(lambda g: np.average(g.neg_rate, weights=g.n), include_groups=False)).reindex(cols)
+                    vmax = max(float(np.nanquantile(np.abs(dev.values), 0.95)), 0.01)
+                    fig = go.Figure(go.Heatmap(z=dev.values, x=cols, y=ylab, colorscale=DIVERGING, zmid=0, zmin=-vmax, zmax=vmax, xgap=2, ygap=2,
+                                               customdata=np.stack([neg.values, nn.values], axis=-1), colorbar=dict(title="평균 대비", tickformat="+.0%"),
+                                               hovertemplate="%{y} · %{x}<br>부정률 %{customdata[0]:.1%} (시술 평균 대비 %{z:+.1%})<br>"
+                                                             "리뷰 %{customdata[1]:,.0f}건<extra></extra>"))
+                fig.update_layout(height=600, margin=dict(l=0, r=0, t=10, b=0), plot_bgcolor="rgba(0,0,0,0)",
+                                  yaxis=dict(autorange="reversed"), xaxis=dict(side="top"))
+                st.plotly_chart(fig, width="stretch")
+                st.caption("시도 이름 옆 괄호 = 시술 언급 리뷰 수. 빈 칸 = 그 시술 리뷰 0건(데이터 없음).")
+
+            st.subheader("지역별 한 줄 요약")
+            view = T.sort_values("n_tagged", ascending=False)[["이름", "procedure", "spec", "n", "n_tagged", "share", "share_nat", "neg_rate"]]
+            st.dataframe(view.rename(columns={"이름": "지역", "procedure": "대표 시술", "spec": "특화도", "n": "그 시술 리뷰 수",
+                                              "n_tagged": "시술 언급 리뷰 수", "share": "지역 내 비중", "share_nat": "전국 비중",
+                                              "neg_rate": "그 시술 부정률"}),
+                         hide_index=True, height=320,
+                         column_config={"특화도": st.column_config.NumberColumn(format="%.2f"),
+                                        "지역 내 비중": st.column_config.NumberColumn(format="percent"),
+                                        "전국 비중": st.column_config.NumberColumn(format="percent"),
+                                        "그 시술 부정률": st.column_config.NumberColumn(format="percent")})
+
+            st.subheader("지역 상세")
+            names = sorted(name_of(S).unique())
+            pick_r = st.selectbox("지역", names, index=names.index("서울특별시") if "서울특별시" in names else 0, key="p_pick")
+            one = S[(name_of(S) == pick_r) & S.procedure.isin(psel)].set_index("procedure").reindex([x for x in PROCEDURES if x in psel]).dropna(subset=["n"])
+            a, b = st.columns(2)
+            fig = go.Figure(go.Bar(x=one.spec, y=one.index, orientation="h", marker_color=[PROCEDURE_COLOR[x] for x in one.index],
+                                   text=[f"{s:.2f} ({int(n):,}건)" for s, n in zip(one.spec, one.n)], textposition="outside",
+                                   textfont=dict(color="#0b0b0b"), hovertemplate="%{y}: 특화도 %{x:.2f}<extra></extra>"))
+            fig.add_vline(x=1, line_dash="dot", line_color="#8a8984", annotation_text="전국 평균", annotation_position="top")
+            fig.update_layout(height=340, margin=dict(l=0, r=40, t=30, b=0), xaxis_title="특화도", yaxis=dict(autorange="reversed"),
+                              xaxis_range=[0, max(1.5, float(one.spec.max()) * 1.3)], plot_bgcolor="rgba(0,0,0,0)", bargap=0.35)
+            a.plotly_chart(fig, width="stretch")
+            fig = go.Figure(go.Bar(x=one.neg_rate, y=one.index, orientation="h", marker_color="#8a8984",
+                                   text=[pct(v) for v in one.neg_rate], textposition="outside", textfont=dict(color="#0b0b0b"),
+                                   hovertemplate="%{y}: 부정률 %{x:.1%}<extra></extra>"))
+            fig.add_vline(x=PI["neg_rate_tagged"], line_dash="dot", line_color="#8a8984", annotation_text="전국 평균", annotation_position="top")
+            fig.update_layout(height=340, margin=dict(l=0, r=40, t=30, b=0), xaxis_title="부정률", xaxis_tickformat=".0%",
+                              yaxis=dict(autorange="reversed"), xaxis_range=[0, max(0.1, float(one.neg_rate.max()) * 1.4)],
+                              plot_bgcolor="rgba(0,0,0,0)", bargap=0.35)
+            b.plotly_chart(fig, width="stretch")
+
+            st.subheader("시술별 감정 흐름과 호감·불만 표현")
+            PM = D["agg_proc_month"]
+            pm = PM[PM.procedure.isin(psel) & (PM.month >= "2024-01") & (PM.n >= 30)]
+            fig = go.Figure()
+            for pname in [x for x in PROCEDURES if x in psel]:
+                x = pm[pm.procedure == pname]
+                fig.add_trace(go.Scatter(x=x.month, y=x.neg_rate, name=pname, mode="lines", line=dict(color=PROCEDURE_COLOR[pname], width=2),
+                                         customdata=x.n, hovertemplate=f"{pname}: %{{y:.1%}} (리뷰 %{{customdata:,}}건)<extra></extra>"))
+            fig.update_layout(height=340, hovermode="x unified", margin=dict(l=0, r=0, t=10, b=0), yaxis_tickformat=".0%",
+                              yaxis_title="부정 비율", yaxis_gridcolor="#ecebe8", plot_bgcolor="rgba(0,0,0,0)",
+                              legend=dict(orientation="h", y=1.12))
+            st.plotly_chart(fig, width="stretch")
+            st.caption("월 리뷰 30건 미만 구간은 선에서 제외.")
+            PK = D["proc_keywords"]
+            st.dataframe(PK[PK.procedure.isin(psel)].rename(columns={"procedure": "시술", "pos_keywords": "특징적 호감 표현",
+                                                                     "distinct_neg_keywords": "특징적 불만 표현"})[["시술", "특징적 호감 표현", "특징적 불만 표현"]],
+                         hide_index=True)
 
 # =====================================================================
 # 1) 병원 수준
@@ -141,7 +298,7 @@ with tab_h:
         agg = hh.groupby(["sgg_code", "sgg", "sido"]).agg(n=("n_reviews", "sum"), neg=("neg_rate", lambda s: np.average(s, weights=hh.loc[s.index, "n_reviews"])),
                                                          k=("hospital_id", "size")).reset_index()
         m = folium.Map(location=[36.3, 127.8], zoom_start=7, tiles="OpenStreetMap")
-        span = max(float((agg[agg.n >= 100].neg - NAT).abs().quantile(0.95)), 0.005)
+        span = max(float(np.nan_to_num((agg[agg.n >= 100].neg - NAT).abs().quantile(0.95))), 0.005)
         cmap = cm.LinearColormap([c for _, c in DIVERGING], index=[NAT - span, NAT - span / 2, NAT, NAT + span / 2, NAT + span],
                                  vmin=NAT - span, vmax=NAT + span, caption="부정률 (가운데 = 전국 평균)")
         col = lambda v: cmap(min(max(v, NAT - span), NAT + span))
@@ -302,38 +459,34 @@ with tab_d:
 # 4) 모델 평가
 # =====================================================================
 with tab_m:
-    res = json.loads((SOUT / "results.json").read_text(encoding="utf-8"))
-    T = pd.DataFrame(res["results"])
-    st.subheader("감성 분석 모델 비교 (동일 test셋)")
-    dd = res["data"]
-    st.caption(f"약한 라벨: review_ai_score ≤ 3.10 부정 / ≥ 4.50 긍정 · 중복 제거 후 {dd['after_dedup']:,}건 "
-               f"(부정 {dd['label_counts_after_dedup']['neg(1)']:,}) · train/valid/test = 80/10/10 (seed 42) · "
-               "임계값은 valid셋에서 Macro-F1 최대가 되도록 조정")
-    tuned = T[T.model.str.contains("valid-tuned")].copy()
-    tuned["모델"] = tuned.model.str.replace(r" \(valid-tuned thr\)", "", regex=True)
-    long = tuned.melt(id_vars="모델", value_vars=["macro_f1", "neg_recall"], var_name="지표", value_name="값")
-    long["지표"] = long["지표"].map({"macro_f1": "Macro-F1", "neg_recall": "부정 Recall"})
-    fig = px.bar(long, y="모델", x="값", color="지표", barmode="group", orientation="h", text="값",
-                 color_discrete_map={"Macro-F1": "#2a78d6", "부정 Recall": "#eb6834"})
-    fig.update_traces(texttemplate="%{x:.3f}", textposition="outside")
-    fig.update_layout(height=420, xaxis_range=[0, 1.08], margin=dict(l=0, r=0, t=10, b=0), yaxis_title="", bargap=0.25)
-    st.plotly_chart(fig, width="stretch")
-    show = T[["model", "threshold", "macro_f1", "neg_recall", "neg_precision", "neg_f1", "pos_recall", "neg_pr_auc"]]
-    st.dataframe(show, hide_index=True, column_config={c: st.column_config.NumberColumn(format="%.4f") for c in show.columns[2:]})
-    ea_path = SOUT / "error_analysis_koelectra.json"
-    if not ea_path.exists():
-        ea_path = SOUT / "error_analysis.json"
-    if ea_path.exists():
-        ea = json.loads(ea_path.read_text(encoding="utf-8"))
-        st.subheader(f"오류·편향 분석 ({ea.get('model', 'TF-IDF+LR')}, test)")
-        if "only_lr_wrong" in ea:
-            st.caption(f"오분류: 부정→긍정(FN) {ea['FN(부정→긍정 오분류)']}건, 긍정→부정(FP) {ea['FP(긍정→부정 오분류)']}건 · "
-                       f"TF-IDF+LR만 틀림 {ea['only_lr_wrong']}건 / KoELECTRA만 틀림 {ea['only_koelectra_wrong']}건 / 둘 다 틀림 {ea['both_wrong']}건. "
-                       "오분류 예시 다수는 약한 라벨(AI 점수) 자체가 틀린 경우라 수작업 검수셋으로 재확인 필요.")
-        a, b, c = st.columns(3)
-        a.dataframe(pd.DataFrame(ea["by_department"]), hide_index=True)
-        b.dataframe(pd.DataFrame(ea["by_length"]), hide_index=True)
-        c.dataframe(pd.DataFrame(ea["by_sido"]).head(8), hide_index=True)
-        x, y = st.columns(2)
-        x.markdown("**놓친 부정 (FN) 예시**"); x.dataframe(pd.DataFrame(ea["FN_examples"])[["review_ai_score", "prob_neg", "review_text"]], hide_index=True)
-        y.markdown("**잘못 잡은 부정 (FP) 예시**"); y.dataframe(pd.DataFrame(ea["FP_examples"])[["review_ai_score", "prob_neg", "review_text"]], hide_index=True)
+    # sentiment_comparison.ipynb 6-2·8번이 저장한 결과를 그대로 보여준다 (판정 기준 0.5 고정, 주 지표 부정 F1)
+    files = {"사람 라벨 395건 (최종 정답, 실제 비율로 보정)": SOUT / "final_comparison_human.csv",
+             "AI 점수 라벨 test": SOUT / "final_comparison_test.csv",
+             "중복 포함 test (보조)": SOUT / "final_comparison_test_copies.csv"}
+    if not any(f.exists() for f in files.values()):
+        st.info("모델 비교 결과가 없습니다. `sentiment/sentiment_comparison.ipynb` 를 6번까지 실행하면 생성됩니다.")
+    else:
+        st.subheader("감성 분석 모델 비교 (동일 test셋, 판정 기준 0.5)")
+        fm = SOUT / "final_model.json"
+        if fm.exists():
+            st.caption("최종 모델: **" + json.loads(fm.read_text(encoding="utf-8"))["name"] + "** "
+                       "(사람 라벨 부정 F1 1위, 차이가 불확실하면 AI 라벨 test 순위로 선정)")
+        label_map = {"model": "모델", "accuracy": "정확도", "neg_precision": "부정 정밀도", "neg_recall": "부정 재현율",
+                     "neg_f1": "부정 F1", "macro_f1": "Macro-F1(보조)", "neg_f1_95ci": "부정 F1 95% 구간"}
+        for title, f in files.items():
+            if f.exists():
+                t = pd.read_csv(f).rename(columns=label_map)
+                st.markdown(f"**{title}**")
+                st.dataframe(t, hide_index=True,
+                             column_config={c: st.column_config.NumberColumn(format="%.3f")
+                                            for c in t.columns if c not in ("모델", "부정 F1 95% 구간")})
+        st.subheader("편향 점검 — 집단별 부정 재현율 (AI 점수 라벨 test)")
+        cols = st.columns(3)
+        for c, (name, fname) in zip(cols, [("진료과", "bias_by_department.csv"), ("권역", "bias_by_region.csv"),
+                                           ("리뷰 길이", "bias_by_length.csv")]):
+            f = SOUT / fname
+            if f.exists():
+                b = pd.read_csv(f)
+                c.markdown(f"**{name}**")
+                c.dataframe(b.drop(columns=["부정 F1(참고)"], errors="ignore"), hide_index=True)
+        st.caption("부정 비율이 집단마다 달라 정밀도·F1은 직접 비교하지 않는다. 성형외과는 test 부정이 약 70건이라 구간이 넓다.")
