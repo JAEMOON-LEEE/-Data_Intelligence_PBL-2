@@ -470,7 +470,7 @@ with tab_m:
         fm = SOUT / "final_model.json"
         if fm.exists():
             st.caption("최종 모델: **" + json.loads(fm.read_text(encoding="utf-8"))["name"] + "** "
-                       "(사람 라벨 부정 F1 1위, 차이가 불확실하면 AI 라벨 test 순위로 선정)")
+                       "(사람 라벨 부정 F1 1위, 1위와 차이가 오차 범위 안이면 더 단순한 모델 선정)")
         label_map = {"model": "모델", "accuracy": "정확도", "neg_precision": "부정 정밀도", "neg_recall": "부정 재현율",
                      "neg_f1": "부정 F1", "macro_f1": "Macro-F1(보조)", "neg_f1_95ci": "부정 F1 95% 구간"}
         for title, f in files.items():

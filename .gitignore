@@ -1,6 +1,9 @@
 # 리뷰 원문이 들어 있는 데이터 (공개 저장소에 올리지 않음)
 raw.csv
 preprocessed_ko.csv
+preprocessed_en.csv
+preprocessed_emoji.csv
+old_ko_fingerprint.parquet
 preprocess_log.jsonl
 data/labeling/
 data/processed/review_sentiment.parquet
