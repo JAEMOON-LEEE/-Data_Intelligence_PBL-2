@@ -4,6 +4,7 @@ import re
 import numpy as np
 import pandas as pd
 
+# 시술 분류별 키워드. 본문에 이 단어가 있으면 해당 시술로 태깅한다.
 PROCEDURE_KEYWORDS = {
     "눈": ["쌍꺼풀", "쌍수", "눈매교정", "눈성형", "눈수술", "눈재수술",
           "앞트임", "뒤트임", "밑트임", "듀얼트임", "매몰", "절개",
@@ -23,6 +24,7 @@ PROCEDURE_KEYWORDS = {
     "피부/레이저": ["레이저", "토닝", "피코", "여드름", "흉터", "모공",
                 "제모", "기미", "잡티", "프락셀", "스킨부스터"],
 }
+# '눈', '코'는 한 글자라 그대로 찾으면 '눈치', '코로나'까지 걸린다 → 뒤에 수술·성형 등이 붙는 경우만 정규식으로 잡는다.
 PROCEDURE_PATTERNS = {
     "눈": re.compile(r"(?<![가-힣])눈\s?(수술|성형|재수술|했|하고|하러|라인|매|밑)"),
     "코": re.compile(r"(?<![가-힣])코\s?(수술|성형|재수술|했|하고|하러|라인|끝)"),
@@ -31,10 +33,13 @@ PROCEDURES = list(PROCEDURE_KEYWORDS)
 PROCEDURE_COLOR = {"눈": "#257de0", "코": "#f47230", "필러/보톡스": "#00b894", "리프팅": "#f2a600",
                    "윤곽": "#ee7fac", "지방": "#008a17", "가슴": "#6a4ce2", "피부/레이저": "#ec4647"}
 
+# 긴 키워드부터 찾는다 ('코필러'를 '필러'·'코'보다 먼저 처리).
 _KW = sorted(((k, p) for p, ks in PROCEDURE_KEYWORDS.items() for k in ks), key=lambda x: -len(x[0]))
+# '보형물'은 코·가슴 양쪽에 쓰여 따로 처리한다.
 _BREAST_OTHER = [k for k in PROCEDURE_KEYWORDS["가슴"] if k != "보형물"]
 
 
+# 리뷰 본문 → 언급된 시술 분류 목록.
 def tag_procedures(text: str) -> list:
     if not text:
         return []
@@ -44,15 +49,18 @@ def tag_procedures(text: str) -> list:
     for kw, proc in _KW:
         if kw in rest:
             found.add(proc)
+            # 찾은 키워드는 지워서 더 짧은 키워드에 다시 걸리지 않게 한다.
             rest = rest.replace(kw, " " * len(kw))
     for proc, pat in PROCEDURE_PATTERNS.items():
         if pat.search(rest):
             found.add(proc)
+    # 가슴 관련 단어 없이 '보형물'만 있고 코 수술이 언급됐으면 코 보형물로 본다.
     if implant_only and "코" in found:
         found.discard("가슴")
     return [p for p in PROCEDURES if p in found]
 
 
+# 지역별 시술 특화도 = (지역 내 그 시술 언급 비중) ÷ (전국 그 시술 언급 비중). 1보다 크면 그 지역에서 상대적으로 많이 언급.
 def specialization(long: pd.DataFrame, tagged: pd.DataFrame, keys: list) -> pd.DataFrame:
     g = long.groupby(keys + ["procedure"], observed=True).agg(
         n=("review_id", "size"), n_hospitals=("hospital_id", "nunique"),
@@ -66,11 +74,13 @@ def specialization(long: pd.DataFrame, tagged: pd.DataFrame, keys: list) -> pd.D
     return g
 
 
+# 지역마다 특화도가 가장 높은 시술 1개.
 def top_procedure(spec_df: pd.DataFrame, keys: list, procedures=None) -> pd.DataFrame:
     d = spec_df if procedures is None else spec_df[spec_df.procedure.isin(procedures)]
     return d.loc[d.groupby(keys, observed=True).spec.idxmax()].reset_index(drop=True)
 
 
+# 태깅 규칙 점검용 예시 (python procedures.py 로 실행).
 if __name__ == "__main__":
     tests = {
         "쌍수랑 코 했는데 만족해요": ["눈", "코"],
