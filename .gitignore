@@ -11,10 +11,7 @@ sentiment/out/tokens.parquet
 sentiment/out/text_masked.parquet
 sentiment/out/mask_log.json
 
-# 다시 만들 수 있는 중간 산출물
-sentiment/out/split_ids.parquet
-sentiment/out/probs/
-sentiment/out/lr_model.joblib
+# split_ids.parquet, probs/*.npz, lr_model.joblib, koelectra_all.parquet 는 원문이 없어 저장소에 포함 (큰 모델 예측은 GPU 재학습 시 조금씩 달라지므로 보존)
 
 # 학습된 모델 (GitHub 100MB 제한 초과)
 sentiment/out/koelectra/
