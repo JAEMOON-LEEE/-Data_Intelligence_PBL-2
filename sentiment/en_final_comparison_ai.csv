@@ -1,0 +1,4 @@
+﻿model,accuracy,neg_precision,neg_recall,neg_f1,macro_f1,neg_f1_95ci
+VADER (lexicon/rule),0.9683,0.7059,0.8571,0.7742,0.8786,0.583~0.914
+RoBERTa (pretrained),0.9638,0.75,0.6429,0.6923,0.8365,0.444~0.880
+Baseline (always positive),0.9367,0.0,0.0,0.0,0.4836,

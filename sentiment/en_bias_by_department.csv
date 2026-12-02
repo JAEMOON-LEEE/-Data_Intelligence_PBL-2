@@ -1,0 +1,5 @@
+﻿모델,department,건수,부정 건수,부정 재현율,재현율 95% 구간
+VADER (lexicon/rule),성형외과,38,1,1.0,0.21~1.00
+VADER (lexicon/rule),피부과,183,13,0.846,0.58~0.96
+RoBERTa (pretrained),성형외과,38,1,1.0,0.21~1.00
+RoBERTa (pretrained),피부과,183,13,0.615,0.36~0.82

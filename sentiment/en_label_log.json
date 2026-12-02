@@ -1,0 +1,6 @@
+{
+ "input_rows": 233,
+ "negative (<4.0)": 14,
+ "excluded (4.0<=s<4.5)": 12,
+ "positive (>=4.5)": 207
+}
