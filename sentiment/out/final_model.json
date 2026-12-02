@@ -1,0 +1,1 @@
+{"final_model": "3_koelectra", "name": "KoELECTRA 파인튜닝", "human_top": "2_tfidf_lr", "tied_with_top": ["2_tfidf_lr", "3_koelectra"], "diff_ci_vs_top": {"3_koelectra": [-0.01434564648425008, 0.03415976990290497], "1_knu": [0.09972120297275261, 0.5107969129386312]}, "disagree_check": {"vs": ["2_tfidf_lr", "3_koelectra"], "lr_correct": 62, "big_correct": 115, "p": 8.3e-05}}
