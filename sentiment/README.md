@@ -96,3 +96,11 @@ Colab에서 큰 모델을 돌릴 때는 `out/split_ids.parquet`, `out/text_maske
 | `out/bias_by_department.csv` / `_region.csv` / `_length.csv` | 편향 점검 |
 | `out/final_model.json` | 선정 규칙 적용 결과 (04 스크립트가 읽음) |
 | `out/lr_model.joblib` | LR 모델 (LR 점수, 키워드 추출에 사용) |
+
+## 모델 선정 규칙 변경 기록
+
+- 처음 규칙: 사람 라벨 부정 F1 1위, 1·2위 차이의 95% 신뢰구간이 0을 포함하면 AI 라벨 test 순위로 결정.
+- 12/2 변경 (KoELECTRA 결과를 본 뒤): AI 라벨 순위는 사이트 AI 점수를 얼마나 따라 하는지를 재는 것이라 최종 선택 기준으로 부적절하다고 판단해, 동점이면 더 단순한 모델(KNU < LR < 큰 모델)을 고르도록 바꿈. 결과를 본 뒤 바꾼 것이므로 보고서에 명시.
+- 추가 확인 (라벨링 전에 규칙을 정함): LR과 KoELECTRA의 판정이 갈린 test 리뷰 201건을 추가 라벨링(팀원 125건, Claude 76건; 팀원 대비 일치율 82%, 긍정·부정만 98%, κ 0.96)하고 McNemar 검정 p < 0.05면 더 많이 맞힌 모델을 최종 모델로 함.
+- 결과: LR 62 / KoELECTRA 115 (판단 가능 177건), p = 8.3e-05 → 최종 모델 KoELECTRA. 팀원 라벨만으로는 43 / 63, p = 0.064.
+

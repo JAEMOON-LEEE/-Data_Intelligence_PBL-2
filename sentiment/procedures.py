@@ -1,16 +1,4 @@
-"""성형외과 리뷰 → 시술 태깅 + 지역별 시술 특화도 계산.
-
-태깅 규칙
-- 키워드 사전: 긴 키워드부터 찾고, 찾은 구간은 지운 뒤 다음 키워드를 찾는다.
-  ('사각턱보톡스'가 '사각턱'(윤곽)으로 또 잡히거나 '코필러'가 코로 잡히는 것을 막기 위함)
-- '눈'·'코' 한 글자는 사전에 넣지 않는다('눈치', '코디', '코로나' 오탐). 대신 정규식 패턴으로 잡는다.
-- '보형물'은 코에도 쓰는 말이라, 코가 같이 잡혔고 다른 가슴 키워드가 없으면 가슴으로 세지 않는다.
-- 한 리뷰에 여러 시술이 나오면 모두 1건씩 센다(다중 태깅).
-
-특화도(지역 r, 시술 p)
-  = (r에서 p를 언급한 리뷰 수 ÷ r의 시술 언급 리뷰 수) ÷ (전국에서 p를 언급한 리뷰 수 ÷ 전국의 시술 언급 리뷰 수)
-  1보다 크면 그 지역 리뷰에서 그 시술이 전국 평균보다 많이 언급된다는 뜻이다.
-"""
+"""성형외과 리뷰 → 시술 태깅 + 지역별 시술 특화도 계산."""
 import re
 
 import numpy as np
@@ -35,13 +23,11 @@ PROCEDURE_KEYWORDS = {
     "피부/레이저": ["레이저", "토닝", "피코", "여드름", "흉터", "모공",
                 "제모", "기미", "잡티", "프락셀", "스킨부스터"],
 }
-# 띄어 쓴 '눈 수술', '코 했는데' 등. 앞에 한글이 붙은 경우('최고 하고', '첫눈')는 제외한다.
 PROCEDURE_PATTERNS = {
     "눈": re.compile(r"(?<![가-힣])눈\s?(수술|성형|재수술|했|하고|하러|라인|매|밑)"),
     "코": re.compile(r"(?<![가-힣])코\s?(수술|성형|재수술|했|하고|하러|라인|끝)"),
 }
-PROCEDURES = list(PROCEDURE_KEYWORDS)  # 표시 순서 고정
-# 대시보드 색 (시술별 고정)
+PROCEDURES = list(PROCEDURE_KEYWORDS)
 PROCEDURE_COLOR = {"눈": "#257de0", "코": "#f47230", "필러/보톡스": "#00b894", "리프팅": "#f2a600",
                    "윤곽": "#ee7fac", "지방": "#008a17", "가슴": "#6a4ce2", "피부/레이저": "#ec4647"}
 
@@ -50,7 +36,6 @@ _BREAST_OTHER = [k for k in PROCEDURE_KEYWORDS["가슴"] if k != "보형물"]
 
 
 def tag_procedures(text: str) -> list:
-    """리뷰 본문 → 언급된 시술 목록 (PROCEDURES 순서, 중복 없음)."""
     if not text:
         return []
     found = set()
@@ -69,14 +54,6 @@ def tag_procedures(text: str) -> list:
 
 
 def specialization(long: pd.DataFrame, tagged: pd.DataFrame, keys: list) -> pd.DataFrame:
-    """지역(keys) × 시술 특화도 표.
-
-    long   : 리뷰-시술 한 쌍이 한 행 (컬럼: keys + procedure, pred_neg, sent_score, review_id, hospital_id)
-    tagged : 시술이 하나라도 태깅된 리뷰가 한 행 (컬럼: keys + review_id)
-    반환 컬럼: keys, procedure, n(그 지역·시술 리뷰 수), n_tagged(그 지역 시술 언급 리뷰 수), n_hospitals,
-              share(지역 내 비중), share_nat(전국 비중), spec(특화도), neg_rate, sent_score
-    리뷰가 0건인 조합은 행이 없다(대시보드에서 '데이터 없음').
-    """
     g = long.groupby(keys + ["procedure"], observed=True).agg(
         n=("review_id", "size"), n_hospitals=("hospital_id", "nunique"),
         neg_rate=("pred_neg", "mean"), sent_score=("sent_score", "mean")).reset_index()
@@ -90,12 +67,11 @@ def specialization(long: pd.DataFrame, tagged: pd.DataFrame, keys: list) -> pd.D
 
 
 def top_procedure(spec_df: pd.DataFrame, keys: list, procedures=None) -> pd.DataFrame:
-    """지역별 특화도 1위 시술 (procedures로 후보 시술을 제한할 수 있다)."""
     d = spec_df if procedures is None else spec_df[spec_df.procedure.isin(procedures)]
     return d.loc[d.groupby(keys, observed=True).spec.idxmax()].reset_index(drop=True)
 
 
-if __name__ == "__main__":  # 간단 점검: python procedures.py
+if __name__ == "__main__":
     tests = {
         "쌍수랑 코 했는데 만족해요": ["눈", "코"],
         "코필러 맞았어요": ["필러/보톡스"],

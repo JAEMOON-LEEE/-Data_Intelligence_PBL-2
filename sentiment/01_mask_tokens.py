@@ -1,14 +1,4 @@
-"""[1단계] 이름 마스킹 + 모델 입력 파일 만들기 (성형외과·피부과 수집본).
-
-수집본(raw.csv, preprocessed_ko.csv)에 의료진·직원 이름 마스킹이 없어서, 모델 입력·라벨링·화면 표시 전에 가린다.
-가린 이름은 토큰에서도 뺀다 (mask_names.py).
-
-사용: python 01_mask_tokens.py   (sentiment 폴더에서)
-입력: ../raw.csv, ../preprocessed_ko.csv
-출력: out/tokens.parquet       (review_id, tokens)  — 전처리본의 표제어 토큰에서 이름 토큰 제거
-      out/text_masked.parquet  (review_id, review_text, department) — 이름을 [이름]으로 가린 원문 (큰 모델·라벨링용)
-      out/mask_log.json        — 가린 리뷰 수 등 기록
-"""
+"""[1단계] 이름 마스킹 + 모델 입력 파일 만들기 (성형외과·피부과 수집본)."""
 import json
 from pathlib import Path
 

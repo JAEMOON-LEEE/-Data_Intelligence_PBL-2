@@ -2,5 +2,4 @@
 
 
 def ngrams(tokens):
-    """표제어 토큰 리스트 → unigram + bigram('a_b') 리스트."""
     return list(tokens) + [a + "_" + b for a, b in zip(tokens, tokens[1:])]
