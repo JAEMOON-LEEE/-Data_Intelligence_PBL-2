@@ -1,0 +1,12 @@
+[theme]
+base = "dark"
+primaryColor = "#3fc8ff"
+backgroundColor = "#08224a"
+secondaryBackgroundColor = "#0d2f60"
+textColor = "#e8f3ff"
+
+[browser]
+gatherUsageStats = false
+
+[server]
+enableStaticServing = true
