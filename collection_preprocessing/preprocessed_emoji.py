@@ -189,7 +189,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", type=Path, default=ROOT / "raw.csv")
     parser.add_argument("--output", type=Path, default=ROOT / "preprocessed_emoji.csv")
-    parser.add_argument("--log", type=Path, default=ROOT / "preprocess_log_emoji.jsonl",
+    parser.add_argument("--log", type=Path, default=ROOT / "preprocess_emoji_log.jsonl",
                         help="실행 결과를 누적 기록할 JSONL 파일")
     args = parser.parse_args()
     paths = [path.resolve() for path in (args.input, args.output, args.log)]
