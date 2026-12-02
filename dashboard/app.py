@@ -23,13 +23,16 @@ SEQ = [[0, "#0d2547"], [0.4, "#1b4f8f"], [0.75, "#2f8fe0"], [1, "#7fdcff"]]
 DIV = [[0, "#7fdcff"], [0.25, "#2f8fe0"], [0.5, "#1a3560"], [0.75, "#d9822b"], [1, "#ffc27a"]]
 DEPT_COLOR = {"성형외과": CYAN, "피부과": ORANGE}
 EVENT_COLOR = {"할인": CYAN, "프로모션": ORANGE, "기타": AQUA}
+WEST = {"인천", "서울", "경기", "충남", "세종", "대전", "전북", "광주", "전남", "제주"}
+PIN_POS = {"인천": "middle left", "서울": "top left", "충남": "middle left", "대전": "bottom center", "충북": "top right",
+           "부산": "middle right", "울산": "middle right", "경남": "bottom center", "광주": "middle left", "전남": "bottom center"}
 SHORT = {"서울특별시": "서울", "부산광역시": "부산", "대구광역시": "대구", "인천광역시": "인천", "광주광역시": "광주",
          "대전광역시": "대전", "울산광역시": "울산", "세종특별자치시": "세종", "경기도": "경기", "강원도": "강원",
          "충청북도": "충북", "충청남도": "충남", "전라북도": "전북", "전라남도": "전남", "경상북도": "경북",
          "경상남도": "경남", "제주특별자치도": "제주"}
 LABEL_POS = {"31": (37.12, 127.55), "23": (37.55, 126.4), "34": (36.5, 126.75), "11": (37.62, 126.98)}
 MIN_N = {"시도": 100, "시군구": 30}
-MAP_CFG = {"scrollZoom": True, "displaylogo": False, "topojsonURL": "/app/static/"}
+MAP_CFG = {"scrollZoom": True, "displaylogo": False}
 NOBAR = {"displayModeBar": False}
 pct = lambda x: f"{x * 100:.1f}%"
 
@@ -46,23 +49,26 @@ div[data-testid="stVerticalBlockBorderWrapper"]:has(> div > div[data-testid="stV
 .topbar {{display:flex; align-items:center; justify-content:space-between;
   background:linear-gradient(90deg, rgba(10,40,90,.9), rgba(20,80,160,.6), rgba(10,40,90,.9));
   border-bottom:1px solid rgba(90,180,255,.5); padding:.45rem 1rem; border-radius:4px; margin-bottom:.4rem;}}
-.topbar .t {{font-size:1.35rem; font-weight:800; color:#fff; letter-spacing:.5px;}}
-.topbar .s {{font-size:.8rem; color:{INK2};}}
-.topbar .r {{font-size:.85rem; color:{INK}; text-align:right;}}
+.topbar .t {{font-size:2.72rem; font-weight:800; color:#fff; letter-spacing:.5px;}}
+.topbar .s {{font-size:1.60rem; color:{INK2};}}
+.topbar .r {{font-size:1.68rem; color:{INK}; text-align:right;}}
 .ph {{display:flex; align-items:center; gap:.45rem; background:rgba(30,100,190,.55); margin:-.2rem -.2rem .45rem;
-  padding:.28rem .6rem; border-left:3px solid {CYAN}; font-weight:700; font-size:.88rem; color:#fff;}}
+  padding:.28rem .6rem; border-left:3px solid {CYAN}; font-weight:700; font-size:1.76rem; color:#fff;}}
 .ph:before {{content:""; width:8px; height:8px; background:{CYAN}; box-shadow:0 0 6px {CYAN};}}
-.summary {{font-size:.86rem; line-height:1.6; color:{INK};}}
+.summary {{font-size:1.73rem; line-height:1.6; color:{INK};}}
 .summary b {{color:{CYAN};}}
 .summary .hot {{color:{ORANGE}; font-weight:700;}}
-.note {{font-size:.72rem; color:{INK2}; margin:0;}}
-.row {{display:flex; justify-content:space-between; font-size:.84rem; padding:.22rem .1rem; border-bottom:1px dashed rgba(120,170,230,.25);}}
+.note {{font-size:1.4rem !important; color:{INK2}; margin:0;}}
+.row {{display:flex; justify-content:space-between; font-size:1.68rem; padding:.22rem .1rem; border-bottom:1px dashed rgba(120,170,230,.25);}}
 .row .k {{color:{INK2};}} .row .v {{color:#fff; font-weight:700;}}
-div[data-testid="stButtonGroup"] button {{padding:.15rem .55rem; min-height:1.9rem;}}
-div[data-testid="stButtonGroup"] button p {{font-size:.8rem;}}
-button[role="tab"] {{background:rgba(20,70,140,.5); border:1px solid rgba(90,180,255,.4); border-radius:4px 4px 0 0; padding:.3rem 1rem; margin-right:.25rem;}}
-button[role="tab"][aria-selected="true"] {{background:linear-gradient(180deg,#2f8fe0,#1b4f8f); box-shadow:0 0 10px rgba(63,200,255,.5);}}
-button[role="tab"] p {{font-size:.95rem; font-weight:700; color:#fff;}}
+div[data-testid="stButtonGroup"] button {{padding:.2rem .5rem; min-height:2.6rem;}}
+div[data-testid="stButtonGroup"] button p {{font-size:1.60rem;}}
+div[data-testid="stTab"] {{background:rgba(20,70,140,.5); border:1px solid rgba(90,180,255,.4); border-radius:4px 4px 0 0; padding:.3rem 1rem; margin-right:.25rem;}}
+div[data-testid="stTab"][aria-selected="true"] {{background:linear-gradient(180deg,#2f8fe0,#1b4f8f); box-shadow:0 0 10px rgba(63,200,255,.5);}}
+div[data-testid="stTab"] p {{font-size:1.92rem !important; font-weight:700; color:#fff;}}
+div[data-testid="stSelectbox"] *, div[data-testid="stSelectbox"] input {{font-size:1.68rem !important;}}
+.st-key-close_pop button {{min-height:2.6rem; border:1px solid rgba(63,200,255,.6); background:rgba(20,70,140,.5);}}
+.st-key-close_pop button p {{font-size:1.3rem !important; color:#fff;}}
 div[data-baseweb="tab-highlight"], div[data-baseweb="tab-border"] {{display:none;}}
 </style>""", unsafe_allow_html=True)
 
@@ -111,17 +117,17 @@ def panel(title):
 
 
 def style(fig, h, legend=False):
-    fig.update_layout(height=h, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font=dict(color=INK2, size=11),
-                      margin=dict(l=0, r=0, t=4, b=0), showlegend=legend, hoverlabel=dict(bgcolor="#0b2a55", font_color=INK),
-                      legend=dict(orientation="h", y=1.1, x=0, font=dict(color=INK, size=11)))
-    fig.update_xaxes(gridcolor=GRID, zerolinecolor=GRID, linecolor="rgba(120,170,230,.35)")
-    fig.update_yaxes(gridcolor=GRID, zerolinecolor=GRID, linecolor="rgba(120,170,230,.35)", tickfont=dict(color=INK))
+    fig.update_layout(height=h, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font=dict(color=INK2, size=24),
+                      margin=dict(l=0, r=0, t=4, b=0), showlegend=legend, hoverlabel=dict(bgcolor="#0b2a55", font_color=INK, font_size=21),
+                      legend=dict(orientation="h", y=1.1, x=0, font=dict(color=INK, size=22)))
+    fig.update_xaxes(gridcolor=GRID, zerolinecolor=GRID, linecolor="rgba(120,170,230,.35)", tickfont=dict(color=INK, size=22))
+    fig.update_yaxes(gridcolor=GRID, zerolinecolor=GRID, linecolor="rgba(120,170,230,.35)", tickfont=dict(color=INK, size=24))
     return fig
 
 
 def hbar(values, labels, colors, h, fmt, vline=None, rng=None):
     fig = go.Figure(go.Bar(x=values, y=labels, orientation="h", marker=dict(color=colors, line=dict(width=0)),
-                           text=[fmt(v) for v in values], textposition="outside", textfont=dict(color="#fff", size=11),
+                           text=[fmt(v) for v in values], textposition="outside", textfont=dict(color="#fff", size=22),
                            hovertemplate="%{y}: %{text}<extra></extra>"))
     if vline is not None:
         fig.add_vline(x=vline, line_dash="dot", line_color=INK2)
@@ -132,11 +138,11 @@ def hbar(values, labels, colors, h, fmt, vline=None, rng=None):
 
 def gauge(value, vmax, center, label, color=CYAN):
     v = float(np.clip(value / vmax, 0, 1))
-    fig = go.Figure(go.Pie(values=[v, 1 - v], hole=0.78, sort=False, direction="clockwise", rotation=0,
+    fig = go.Figure(go.Pie(values=[v, 1 - v], hole=0.8, sort=False, direction="clockwise", rotation=0,
                            marker=dict(colors=[color, TRACK], line=dict(width=0)), textinfo="none", hoverinfo="skip"))
-    fig.add_annotation(text=f"<b>{center}</b>", x=0.5, y=0.55, showarrow=False, font=dict(size=24, color="#fff"))
-    fig.add_annotation(text=label, x=0.5, y=0.32, showarrow=False, font=dict(size=11, color=INK2))
-    fig.update_layout(height=165, margin=dict(l=0, r=0, t=0, b=0), paper_bgcolor="rgba(0,0,0,0)", showlegend=False)
+    fig.add_annotation(text=f"<b>{center}</b>", x=0.5, y=0.55, showarrow=False, font=dict(size=45, color="#fff"))
+    fig.add_annotation(text=label, x=0.5, y=0.32, showarrow=False, font=dict(size=18, color=INK2))
+    fig.update_layout(height=260, margin=dict(l=0, r=0, t=0, b=0), paper_bgcolor="rgba(0,0,0,0)", showlegend=False)
     return fig
 
 
@@ -146,31 +152,151 @@ def gauges(items):
             st.plotly_chart(gauge(*it), width="stretch", config=NOBAR)
 
 
-def korea_map(df, geo, code_col, z, scale, zmin, zmax, zmid, hover_cols, hover_tpl, low, pins=None, h=560, cbar_title="", cbar=None):
+@st.cache_data
+def shapes(_geo, key):
+    out = {}
+    for f in _geo["features"]:
+        g = f["geometry"]
+        polys = [g["coordinates"]] if g["type"] == "Polygon" else g["coordinates"]
+        xs, ys = [], []
+        for poly in polys:
+            ring = np.array(poly[0])
+            xs += ring[:, 0].tolist() + [None]
+            ys += ring[:, 1].tolist() + [None]
+        out[f["properties"]["code"]] = (xs, ys)
+    return out
+
+
+@st.cache_data
+def grid_pts(_geo, key, step):
+    gx, gy = np.meshgrid(np.arange(124.5, 131.0, step), np.arange(33.0, 38.7, step))
+    gx, gy = gx.ravel(), gy.ravel()
+    code = np.full(gx.shape, None, dtype=object)
+    for f in _geo["features"]:
+        g = f["geometry"]
+        polys = [g["coordinates"]] if g["type"] == "Polygon" else g["coordinates"]
+        for poly in polys:
+            ring = np.asarray(poly[0])
+            x0, y0 = ring.min(0)
+            x1, y1 = ring.max(0)
+            m = (gx >= x0) & (gx <= x1) & (gy >= y0) & (gy <= y1) & (code == None)  # noqa: E711
+            if not m.any():
+                continue
+            px, py = gx[m], gy[m]
+            inside = np.zeros(px.shape, bool)
+            xa, ya = ring[:-1, 0], ring[:-1, 1]
+            xb, yb = ring[1:, 0], ring[1:, 1]
+            for i in range(len(xa)):
+                cond = (ya[i] > py) != (yb[i] > py)
+                xc = (xb[i] - xa[i]) * (py - ya[i]) / ((yb[i] - ya[i]) or 1e-12) + xa[i]
+                inside ^= cond & (px < xc)
+            idx = np.where(m)[0][inside]
+            code[idx] = f["properties"]["code"]
+    keep = code != None  # noqa: E711
+    return gx[keep], gy[keep], code[keep]
+
+
+def korea_map(df, geo, code_col, z, scale, zmin, zmax, zmid, hover_cols, hover_tpl, low, pins=None, h=680, cbar_title="", cbar=None, click=None, popup=None, leader=True, rich=None):
+    from plotly.colors import sample_colorscale
+    shp = shapes(geo, code_col)
+    lo, hi = (zmin, zmax) if zmid is None else (min(zmin, 2 * zmid - zmax), max(zmax, 2 * zmid - zmin))
     fig = go.Figure()
-    for part, op in [(df[~low], 0.95), (df[low], 0.35)]:
-        if part.empty:
+    have = set(df[code_col])
+    tips = {}
+    for c, (xs, ys) in shp.items():
+        if c not in have:
+            fig.add_trace(go.Scatter(x=xs, y=ys, mode="lines", fill="toself", fillcolor="#0a1e3d",
+                                     line=dict(color="rgba(140,210,255,.25)", width=0.6), hoverinfo="skip"))
+    for row, is_low in zip(df.itertuples(index=False), low):
+        c = getattr(row, code_col)
+        if c not in shp:
             continue
-        fig.add_trace(go.Choropleth(
-            geojson=geo, locations=part[code_col], z=part[z], colorscale=scale, zmin=zmin, zmax=zmax, zmid=zmid,
-            marker_opacity=op, marker_line_width=0.8, marker_line_color="rgba(140,210,255,.55)",
-            customdata=part[hover_cols].values, hovertemplate=hover_tpl, showscale=op > 0.5,
-            colorbar=dict(title=dict(text=cbar_title, font=dict(color=INK2)), tickfont=dict(color=INK2), len=0.45,
-                          thickness=8, x=0.02, y=0.25, outlinewidth=0, **(cbar or {}))))
+        xs, ys = shp[c]
+        t = float(np.clip((getattr(row, z) - lo) / (hi - lo), 0, 1))
+        col = sample_colorscale(scale, [t])[0]
+        if is_low:
+            col = col.replace("rgb(", "rgba(").replace(")", ",.35)")
+        cd = [getattr(row, k) for k in hover_cols]
+        txt = hover_tpl.replace("<extra></extra>", "")
+        for i, v in enumerate(cd):
+            for fmt, f in [(":.1%", lambda x: f"{x:.1%}"), (":.2f", lambda x: f"{x:.2f}"), (":,", lambda x: f"{int(x):,}")]:
+                txt = txt.replace(f"%{{customdata[{i}]{fmt}}}", f(v) if isinstance(v, (int, float, np.number)) else str(v))
+            txt = txt.replace(f"%{{customdata[{i}]}}", str(v))
+        if rich is not None and c in rich:
+            txt = rich[c]
+        tips[c] = txt
+        fig.add_trace(go.Scatter(x=xs, y=ys, mode="lines", fill="toself", fillcolor=col, hoveron="fills",
+                                 line=dict(color="rgba(140,210,255,.55)", width=0.8), text=txt, hoverinfo="text", name=""))
+    fig.add_trace(go.Scatter(x=[None], y=[None], mode="markers", hoverinfo="skip",
+                             marker=dict(colorscale=scale, cmin=lo, cmax=hi, color=[lo], showscale=True,
+                                         colorbar=dict(title=dict(text=cbar_title, font=dict(color=INK2, size=21)), tickfont=dict(color=INK2, size=21),
+                                                       len=0.32, thickness=12, orientation="h", x=0.98, xanchor="right", y=0.04, yanchor="bottom", title_side="top", outlinewidth=0, **(cbar or {})))))
     if pins is not None:
         cen = centroids(geo)
         p = pins[pins[code_col].isin(cen)]
         lat, lon = [cen[c][0] for c in p[code_col]], [cen[c][1] for c in p[code_col]]
         cols = [ORANGE if hot else CYAN for hot in p.hot]
-        fig.add_trace(go.Scattergeo(lon=lon, lat=lat, mode="markers", hoverinfo="skip",
-                                    marker=dict(size=22, color=cols, opacity=0.25, line=dict(width=0))))
-        fig.add_trace(go.Scattergeo(lon=lon, lat=lat, mode="markers+text", text=p.label, textposition="top center",
-                                    textfont=dict(size=11, color="#fff"), hoverinfo="skip",
-                                    marker=dict(size=9, color=cols, line=dict(width=1.5, color="#fff"))))
-    fig.update_geos(visible=False, bgcolor="rgba(0,0,0,0)", projection_type="mercator",
-                    lonaxis_range=[125.9, 129.7], lataxis_range=[33.1, 38.65])
-    fig.update_layout(height=h, margin=dict(l=0, r=0, t=0, b=0), paper_bgcolor="rgba(0,0,0,0)",
-                      dragmode="pan", hoverlabel=dict(bgcolor="#0b2a55", font_color=INK), showlegend=False)
+        fig.add_trace(go.Scatter(x=lon, y=lat, mode="markers", hoverinfo="skip",
+                                 marker=dict(size=30, color=cols, opacity=0.25, line=dict(width=0)),
+                                 selected=dict(marker=dict(opacity=0.25)), unselected=dict(marker=dict(opacity=0.25))))
+        fig.add_trace(go.Scatter(x=lon, y=lat, mode="markers" if leader else "markers+text", hoverinfo="skip",
+                                 text=None if leader else p.label,
+                                 textposition=[PIN_POS.get(SHORT.get(x, x), "top center") for x in p.sido],
+                                 textfont=dict(size=21, color="#fff"),
+                                 marker=dict(size=12, color=cols, line=dict(width=1.5, color="#fff")),
+                                 selected=dict(marker=dict(opacity=1)), unselected=dict(marker=dict(opacity=1))))
+        P = pd.DataFrame({"lat": lat, "lon": lon, "label": p.label.values,
+                          "west": [SHORT.get(x, x) in WEST for x in p.sido]})
+        for west, (x0, top, bot) in [] if not leader else [(True, (125.8, 38.1, 33.4)), (False, (129.75, 38.1, 34.6))]:
+            S = P[P.west == west].sort_values("lat", ascending=False)
+            if S.empty:
+                continue
+            ys = np.linspace(top, bot, len(S)) if len(S) > 1 else [S.lat.iloc[0]]
+            lx, ly = [], []
+            for (_, r), y in zip(S.iterrows(), ys):
+                lx += [r.lon, x0, None]
+                ly += [r.lat, y, None]
+            fig.add_trace(go.Scatter(x=lx, y=ly, mode="lines", hoverinfo="skip",
+                                     line=dict(color="rgba(170,215,255,.6)", width=1.2, dash="dot"), cliponaxis=False))
+            fig.add_trace(go.Scatter(x=[x0] * len(S), y=list(ys), mode="markers+text", text=S.label,
+                                     textposition="middle left" if west else "middle right", hoverinfo="skip",
+                                     textfont=dict(size=20, color="#fff"), marker=dict(size=5, color="rgba(170,215,255,.9)"),
+                                     selected=dict(marker=dict(opacity=1)), unselected=dict(marker=dict(opacity=1), textfont=dict(color="#fff")),
+                                     cliponaxis=False))
+    cen_all = centroids(geo)
+    if popup is not None and popup[0] in cen_all:
+        py, px = cen_all[popup[0]]
+        west = px < 127.6
+        wide = pins is not None and leader
+        bx = (126.3 if west else 129.6) if wide else (125.95 if west else 129.65)
+        xa = ("right" if west else "left") if wide else ("left" if west else "right")
+        by = float(np.clip(py, 34.2, 37.7))
+        fig.add_trace(go.Scatter(x=[px, bx], y=[py, by], mode="lines", hoverinfo="skip", cliponaxis=False,
+                                 line=dict(color=CYAN, width=2, dash="dot")))
+        fig.add_trace(go.Scatter(x=[px], y=[py], mode="markers", hoverinfo="skip",
+                                 marker=dict(size=18, color="rgba(0,0,0,0)", line=dict(width=2.5, color=CYAN))))
+        fig.add_annotation(x=bx, y=by, text=popup[1], showarrow=False, align="left", xanchor=xa, yanchor="middle",
+                           bgcolor="rgba(7,28,64,.97)", bordercolor="rgba(63,200,255,.85)", borderwidth=1.5, borderpad=16,
+                           font=dict(size=21, color="#fff"))
+    if click is not None:
+        step = 0.06 if code_col == "sido_code" else 0.035
+        gx, gy, gc = grid_pts(geo, code_col, step)
+        cc = [c for c in click if c in cen_all]
+        xs = list(gx) + [cen_all[c][1] for c in cc]
+        ys = list(gy) + [cen_all[c][0] for c in cc]
+        cs = list(gc) + cc
+        ok = [i for i, c in enumerate(cs) if c in click]
+        fig.add_trace(go.Scatter(x=[xs[i] for i in ok], y=[ys[i] for i in ok], mode="markers",
+                                 customdata=[cs[i] for i in ok], text=[tips.get(cs[i], click[cs[i]]) for i in ok], name="click",
+                                 hovertemplate="%{text}<br><i>클릭하면 요약이 떠요</i><extra></extra>",
+                                 marker=dict(size=14 if code_col == "sido_code" else 9, color="rgba(255,255,255,0.004)"),
+                                 selected=dict(marker=dict(opacity=1)), unselected=dict(marker=dict(opacity=1))))
+    fig.update_xaxes(visible=False, range=[125.8, 129.75] if pins is not None and leader else [125.9, 129.7])
+    fig.update_yaxes(visible=False, range=[33.1, 38.65], scaleanchor="x", scaleratio=1.24)
+    side = 190 if pins is not None and leader else 0
+    fig.update_layout(height=h, margin=dict(l=side, r=side, t=0, b=0), paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+                      dragmode="pan", hovermode="closest", showlegend=False,
+                      hoverlabel=dict(bgcolor="rgba(7,28,64,.97)", bordercolor="rgba(63,200,255,.85)", font=dict(size=21, color="#fff"), align="left"))
     return fig
 
 
@@ -199,10 +325,9 @@ tab1, tab2, tab3 = st.tabs(["시술 특화", "감성 지도", "추이 · 이벤�
 with tab1:
     L, C, R = st.columns([1, 1.75, 1], gap="small")
     with C:
-        c1, c2 = st.columns([4, 1.2])
-        proc = c1.segmented_control("시술", ["대표 시술"] + PROCEDURES, default="대표 시술", key="p_proc",
+        proc = st.segmented_control("시술", ["대표 시술"] + PROCEDURES, default="대표 시술", key="p_proc",
                                     label_visibility="collapsed") or "대표 시술"
-        level = c2.segmented_control("단위", ["시도", "시군구"], default="시도", key="p_level",
+        level = st.segmented_control("단위", ["시도", "시군구"], default="시도", key="p_level",
                                      label_visibility="collapsed") or "시도"
     S = D["agg_sido_proc"] if level == "시도" else D["agg_sgg_proc"]
     code, geo = ("sido_code", D["sido_geo"]) if level == "시도" else ("sgg_code", D["sgg_geo"])
@@ -217,8 +342,8 @@ with tab1:
     with C:
         fig = korea_map(T, geo, code, "z", SEQ, -1, 1.5, None, ["name", "procedure", "spec", "n", "n_tagged", "neg_rate"],
                         "<b>%{customdata[0]}</b><br>%{customdata[1]} 특화도 %{customdata[2]:.2f}<br>그 시술 리뷰 %{customdata[3]:,}건 · "
-                        "시술 언급 %{customdata[4]:,}건<br>부정률 %{customdata[5]:.1%}<extra></extra>", low, pins, 560, "특화도",
-                        dict(tickvals=[-1, 0, 1], ticktext=["0.5배", "1배", "2배"]))
+                        "시술 언급 %{customdata[4]:,}건<br>부정률 %{customdata[5]:.1%}<extra></extra>", low, pins, 680, "특화도",
+                        dict(tickvals=[-1, 0, 1], ticktext=["0.5배", "1배", "2배"]), leader=False)
         st.plotly_chart(fig, width="stretch", config=MAP_CFG)
         st.markdown(f'<p class="note">특화도 = 지역의 시술 언급 비중 ÷ 전국 비중. 주황 핀 = 특화도 1.4배 이상. '
                     f'흐린 지역 = 시술 언급 리뷰 {MIN_N[level]}건 미만(참고용).</p>', unsafe_allow_html=True)
@@ -228,11 +353,11 @@ with tab1:
             region = st.selectbox("지역", order, key="p_region", label_visibility="collapsed")
             one = S[S.name == region].set_index("procedure").reindex(PROCEDURES).dropna(subset=["n"])
             st.plotly_chart(hbar(one.spec.values, one.index, [ORANGE if s >= 1.4 else CYAN if s >= 1 else "#2b4f80" for s in one.spec],
-                                 260, lambda v: f"{v:.2f}", 1, [0, max(2, one.spec.max() * 1.3)]), width="stretch", config=NOBAR)
+                                 380, lambda v: f"{v:.2f}", 1, [0, max(2, one.spec.max() * 1.3)]), width="stretch", config=NOBAR)
         with panel("시술별 부정 리뷰 비율"):
             pm = D["agg_sido_proc"].assign(neg=lambda x: x.n * x.neg_rate).groupby("procedure")[["neg", "n"]].sum()
             pm = (pm.neg / pm.n).reindex(PROCEDURES).sort_values(ascending=False)
-            st.plotly_chart(hbar(pm.values, pm.index, [ORANGE] * 2 + [CYAN] * (len(pm) - 2), 230, pct), width="stretch", config=NOBAR)
+            st.plotly_chart(hbar(pm.values, pm.index, [ORANGE] * 2 + [CYAN] * (len(pm) - 2), 360, pct), width="stretch", config=NOBAR)
     with R:
         with panel("핵심 요약"):
             if len(one):
@@ -274,38 +399,57 @@ with tab2:
     vmax = max(float((RG.neg_rate - mid).abs().quantile(0.9)), 0.01)
     pins2 = RG.assign(label=[f"{SHORT.get(s, s)} {pct(v)}" for s, v in zip(RG.sido, RG.neg_rate)],
                       hot=RG.neg_rate > mid) if level2 == "시도" else None
+    sd = D["agg_sido_dept"]
+    rt = D["agg_region_total"].set_index("sgg_code").distinct_neg_keywords
+
+    def neg_kw(r, k=5):
+        if level2 == "시군구":
+            kwr = rt.get(r.sgg_code, "") or ""
+        else:
+            kwr = ", ".join(sd[(sd.sido == r.sido) & ((sd.department == dept) | (dept == "전체"))].distinct_neg_keywords.dropna())
+        return list(dict.fromkeys(k_ for k_ in kwr.split(", ") if k_))[:k]
+
+    rich = {}
+    for _, rr in RG.iterrows():
+        d = (rr.neg_rate - mid) * 100
+        kc = ORANGE if d > 0 else CYAN
+        kws = neg_kw(rr, 3)
+        rich[rr[code2]] = (f"<b>{rr['name']}</b><br>"
+                           f"<span style='font-size:32px;color:{kc}'><b>{pct(rr.neg_rate)}</b></span>"
+                           f"<span style='color:{kc}'>  {'▲' if d > 0 else '▼'} {abs(d):.1f}%p</span><br>"
+                           f"<span style='font-size:15px;color:{INK2}'>부정률 · 리뷰 {int(rr.n):,} · 병원 {int(rr.n_h)}</span>"
+                           + (f"<br><span style='font-size:15px;color:{INK2}'>주요 불만</span><br>"
+                              f"<b>{'  ·  '.join(kws)}</b>" if kws else ""))
     with C:
         fig = korea_map(RG, geo2, code2, "neg_rate", DIV, mid - vmax, mid + vmax, mid, ["name", "neg_rate", "n", "n_h"],
                         "<b>%{customdata[0]}</b><br>부정률 %{customdata[1]:.1%}<br>리뷰 %{customdata[2]:,}건 · 병원 %{customdata[3]:,}곳<extra></extra>",
-                        RG.n < min_n, pins2, 560, "부정률",
-                        dict(tickformat=".0%", tickvals=[v for v in [mid - vmax, mid, mid + vmax] if v >= 0]))
-        st.plotly_chart(fig, width="stretch", config=MAP_CFG)
+                        RG.n < min_n, pins2, 680, "부정률",
+                        dict(tickformat=".0%", tickvals=[v for v in [mid - vmax, mid, mid + vmax] if v >= 0]),
+                        rich=rich)
+        st.plotly_chart(fig, width="stretch", config=MAP_CFG, )
         st.markdown(f'<p class="note">색 = {dept} 평균 부정률({pct(mid)}) 대비. 주황 = 평균보다 부정 리뷰가 많음, 하늘색 = 적음. '
-                    f'흐린 지역 = 리뷰 {min_n}건 미만.</p>', unsafe_allow_html=True)
+                    f'흐린 지역 = 리뷰 {min_n}건 미만. 지역에 마우스를 올리면 요약이 뜹니다.</p>', unsafe_allow_html=True)
     RR = RG[RG.n >= min_n]
     with L:
         with panel(f"부정률 높은 {level2}"):
             hi = RR.nlargest(6, "neg_rate")
-            st.plotly_chart(hbar(hi.neg_rate.values, hi.name, ORANGE, 230, pct, mid, [0, max(hi.neg_rate.max(), mid) * 1.35]),
+            st.plotly_chart(hbar(hi.neg_rate.values, hi.name, ORANGE, 330, pct, mid, [0, max(hi.neg_rate.max(), mid) * 1.35]),
                             width="stretch", config=NOBAR)
         with panel(f"부정률 낮은 {level2}"):
             lo = RR.nsmallest(6, "neg_rate")
-            st.plotly_chart(hbar(lo.neg_rate.values, lo.name, CYAN, 230, pct, mid, [0, max(lo.neg_rate.max(), mid) * 1.35]),
+            st.plotly_chart(hbar(lo.neg_rate.values, lo.name, CYAN, 330, pct, mid, [0, max(lo.neg_rate.max(), mid) * 1.35]),
                             width="stretch", config=NOBAR)
     with R:
         with panel("지역 요약"):
-            region2 = st.selectbox("지역", RG.sort_values("n", ascending=False).name.tolist(), key="s_region",
+            opts2 = RG.sort_values("n", ascending=False).name.tolist()
+            region2 = st.selectbox("지역", opts2, key=f"s_region_{level2}_{dept}",
                                    label_visibility="collapsed")
             r = RG[RG.name == region2].iloc[0]
-            if level2 == "시군구":
-                kwr = D["agg_region_total"].set_index("sgg_code").distinct_neg_keywords.get(r.sgg_code, "")
-            else:
-                sd = D["agg_sido_dept"]
-                kwr = ", ".join(sd[(sd.sido == r.sido) & ((sd.department == dept) | (dept == "전체"))].distinct_neg_keywords.dropna())
+            kwl = neg_kw(r)
             diff = (r.neg_rate - mid) * 100
             fb = (f"<b>{region2}</b> {dept} 리뷰 {int(r.n):,}건(병원 {int(r.n_h)}곳)의 부정률은 "
                   f"<span class='hot'>{pct(r.neg_rate)}</span>로 평균보다 <b>{abs(diff):.1f}%p {'높습니다' if diff > 0 else '낮습니다'}</b>."
-                  + (f" 특히 많이 나온 불만: {', '.join([k for k in kwr.split(', ') if k][:5])}." if kwr else ""))
+                  + (f" 특히 많이 나온 불만: {', '.join(kwl)}." if kwl else ""))
             st.markdown(f'<div class="summary">{summary(region2, fb)}</div>', unsafe_allow_html=True)
         with panel("병원 (리뷰 많은 순)"):
             hs = HH[(HH.sido_code == r.sido_code) if level2 == "시도" else (HH.sgg_code == r.sgg_code)]
@@ -356,8 +500,11 @@ with tab3:
                 m, n = em.idxmax(), int(em.max())
                 fig.add_vline(x=m, line_dash="dot", line_color=ORANGE, row=1, col=1)
                 fig.add_annotation(x=m, y=1, yref="y domain", text=f"이벤트 언급 최다 {m:%Y.%m} ({n:,}건)", showarrow=False,
-                                   font=dict(size=11, color=ORANGE), xanchor="right", yanchor="bottom", row=1, col=1)
-            style(fig, 520, legend=True).update_layout(barmode="stack", hovermode="x unified")
+                                   font=dict(size=20, color=ORANGE), xanchor="right", yanchor="top", row=1, col=1)
+            style(fig, 620, legend=True).update_layout(barmode="stack", hovermode="x unified", margin=dict(t=80),
+                                                       legend=dict(y=1.02, yanchor="bottom"))
+            fig.update_xaxes(dtick="M12", tickformat="%Y")
+            fig.update_yaxes(title_font=dict(size=20, color=INK2))
             fig.update_yaxes(tickformat=".0%", title_text="부정 리뷰 비율", row=1, col=1)
             fig.update_yaxes(title_text="이벤트 언급", row=2, col=1)
             st.plotly_chart(fig, width="stretch", config={"displaylogo": False})
@@ -371,7 +518,7 @@ with tab3:
     with L:
         with panel("이벤트 종류별 부정 리뷰 비율"):
             ev_all = pd.concat([pd.Series({"전체 평균": NAT}), er])
-            st.plotly_chart(hbar(ev_all.values, ev_all.index, ["#2b4f80"] + [EVENT_COLOR[k] for k in er.index], 210, pct),
+            st.plotly_chart(hbar(ev_all.values, ev_all.index, ["#2b4f80"] + [EVENT_COLOR[k] for k in er.index], 300, pct),
                             width="stretch", config=NOBAR)
         with panel("이벤트 언급 건수"):
             cnt = EV.groupby("event_type").n.sum().reindex(["할인", "프로모션", "기타"])
