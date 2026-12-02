@@ -37,13 +37,6 @@ python preprocess_ko.py
 python preprocess_en.py
 python preprocess_emoji.py
 ```
-
-| 구분 | 처리 내용 | 결과 CSV | 실행 로그 |
-| --- | --- | --- | --- |
-| 한국어 | 한국어 본문과 `ㅋㅋ`, `ㅠㅠ` 같은 한글 반응을 선별하고, 본문에 Kiwi 문장 분리와 형태소 분석을 적용합니다. | `preprocessed_ko.csv` | `preprocess_ko_log.jsonl` |
-| 영어 | 영어 리뷰를 선별하고, 중복 제거와 spaCy 표제어 변환을 적용합니다. | `preprocessed_en.csv` | `preprocess_en_log.jsonl` |
-| 이모지 | 본문에서 이모지 전용 리뷰를 직접 판별합니다. | `preprocessed_emoji.csv` | `preprocess_emoji_log.jsonl` |
-
 `preprocess_schema.json`은 원본 리뷰와 한국어 전처리본의 열 구조를 정의합니다. 한국어·영어 전처리에서는 탐지된 개인 식별정보를 가립니다. 검증에 사용한 원본 143,845건에서 한국어 139,258건, 영어 233건, 이모지 전용 581건을 재현했습니다.
 
 ## 감성 분석과 대시보드
