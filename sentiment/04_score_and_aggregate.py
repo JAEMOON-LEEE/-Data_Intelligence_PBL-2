@@ -1,6 +1,9 @@
-"""선정 모델로 전체 리뷰 감성 점수 → 대시보드용 집계 테이블 생성.
+"""[4단계] 최종 모델로 전체 리뷰 감성 점수 → 대시보드용 집계 테이블 생성.
 
-사용: python 07_score_and_aggregate.py --model koelectra   (또는 lr)
+사용: python 04_score_and_aggregate.py                 (비교 노트북이 정한 out/final_model.json의 모델)
+      python 04_score_and_aggregate.py --model lr      (koelectra / kobert / lr 직접 지정. 큰 모델은 GPU 필요)
+입력: out/tokens.parquet, out/text_masked.parquet(이름 가린 원문), out/lr_model.joblib(키워드 추출용, 비교 노트북 4번),
+      out/koelectra 또는 out/kobert(큰 모델 노트북이 저장), ../raw.csv(시간·지역·병원 메타)
 출력 (../data/processed/)
 - review_sentiment.parquet : 리뷰별 부정확률·예측·시간·지역·진료과·이벤트
 - agg_hospital.parquet     : 병원별 감성 점수·부정률·핵심 불만/호감 키워드
@@ -9,10 +12,16 @@
 - agg_dept_month.parquet   : 진료과 × 월 감정 흐름 (Emotion Flow)
 - agg_sido_dept.parquet    : 시도 × 진료과 감성 분포 (지역별 호감 진료과)
 - events_month.parquet     : 월별 이벤트(할인·프로모션 등) 언급 수 (추세 그래프 주석)
+- agg_sido_proc.parquet / agg_sgg_proc.parquet : 시도·시군구 × 시술 특화도와 부정률 (procedures.py)
+- agg_proc_month.parquet   : 시술 × 월 감정 흐름
+- proc_keywords.parquet    : 시술별 특징적 호감·불만 표현
+- proc_info.json           : 시술 태깅 요약 (태깅 비율, 전국 시술 비중)
+시술 특화(agg_*_proc, proc_*)는 성형외과 리뷰만으로 계산한다. 감성 모델은 성형외과·피부과를 합쳐 학습했다.
 - sgg_simplified.geojson / sido_simplified.geojson : 대시보드용 경량 경계
 """
 import argparse
 import json
+import os
 from collections import Counter
 from pathlib import Path
 
@@ -21,22 +30,31 @@ import numpy as np
 import pandas as pd
 
 import geo
+import procedures as pr
 from features import ngrams  # joblib 모델의 analyzer 함수이자 키워드 추출에 사용
 
 HERE = Path(__file__).resolve().parent
-OUT = HERE / "out"
-PROC = HERE.parent / "data" / "processed"
+BASE = Path(os.environ.get("PBL_BASE") or HERE.parent)  # 기본은 저장소 루트, 더미 리허설은 PBL_BASE=dummy_run
+OUT = BASE / "sentiment" / "out"
+PROC = BASE / "data" / "processed"
 PROC.mkdir(parents=True, exist_ok=True)
 ap = argparse.ArgumentParser()
-ap.add_argument("--model", choices=["lr", "koelectra"], default="koelectra")
+ap.add_argument("--model", choices=["lr", "koelectra", "kobert"], default=None,
+                help="생략하면 out/final_model.json(비교 노트북 6-2의 선정 결과)을 따른다")
+THR = 0.5  # 부정 확률 0.5 이상이면 부정 — 모델 비교 노트북(sentiment_comparison.ipynb)과 같은 고정 기준
 ap.add_argument("--reuse", action="store_true", help="이미 계산된 review_sentiment.parquet 의 확률을 재사용(집계만 다시)")
 args = ap.parse_args()
 
-meta = pd.read_csv(HERE.parent / "raw.csv", dtype=str, keep_default_na=False,
-                   usecols=["review_id", "review_text", "review_ai_score", "review_date", "hospital_id",
+if args.model is None and not args.reuse:
+    key = json.loads((OUT / "final_model.json").read_text(encoding="utf-8"))["final_model"]   # 예: "3_koelectra"
+    args.model = {"1_knu": "lr", "2_tfidf_lr": "lr", "3_koelectra": "koelectra", "4_kobert": "kobert"}[key]
+    print("final_model.json →", args.model)
+meta = pd.read_csv(BASE / "raw.csv", dtype=str, keep_default_na=False,
+                   usecols=["review_id", "review_ai_score", "review_date", "hospital_id",
                             "hospital_name", "department", "address", "event_mentioned", "event_type"])
+text = pd.read_parquet(OUT / "text_masked.parquet")[["review_id", "review_text"]]   # 이름을 가린 원문 (모델 입력·화면 표시)
 tok = pd.read_parquet(OUT / "tokens.parquet")
-df = tok.merge(meta, on="review_id")  # 한국어 전처리본(926,638건) 기준
+df = tok.merge(meta, on="review_id").merge(text, on="review_id")  # 전처리본에 있는 리뷰 기준
 print("rows", len(df))
 
 # ---------- 1. 전체 리뷰 점수 ----------
@@ -44,29 +62,42 @@ lrm = joblib.load(OUT / "lr_model.joblib")
 if args.reuse:
     prev = pd.read_parquet(PROC / "review_sentiment.parquet", columns=["review_id", "prob_neg"])
     df = df.merge(prev, on="review_id")
-    thr = json.loads((PROC / "scoring_info.json").read_text(encoding="utf-8"))["threshold"]
     args.model = json.loads((PROC / "scoring_info.json").read_text(encoding="utf-8"))["model"]
 elif args.model == "lr":
     df["prob_neg"] = lrm["lr"].predict_proba(lrm["vec"].transform(df.tokens))[:, 1]
-    thr = lrm["thr"]
 else:
     import torch
     from transformers import AutoModelForSequenceClassification, AutoTokenizer
-    res = json.loads((OUT / "results.json").read_text(encoding="utf-8"))
-    thr = next(r["threshold"] for r in res["results"] if r["model"] == "KoELECTRA-base fine-tune (valid-tuned thr)")
-    tk = AutoTokenizer.from_pretrained(OUT / "koelectra")
-    m = AutoModelForSequenceClassification.from_pretrained(OUT / "koelectra").cuda().eval().half()
+    mdir = OUT / args.model                                   # out/koelectra 또는 out/kobert (큰 모델 노트북이 저장)
+    m = AutoModelForSequenceClassification.from_pretrained(mdir).cuda().eval().half()
+    if args.model == "koelectra":
+        tk = AutoTokenizer.from_pretrained(mdir)
+    else:  # KoBERT: 노트북과 같은 방식으로 SentencePiece 사전을 직접 읽어 [CLS] 조각 [SEP] 로 변환
+        import sentencepiece as spm
+        sp = spm.SentencePieceProcessor(model_file=str(mdir / "spiece.model"))
+        CLS, SEP, PAD = sp.piece_to_id("[CLS]"), sp.piece_to_id("[SEP]"), sp.piece_to_id("[PAD]")
+
+        def tk(texts, max_length=128, **_):
+            ids = [[CLS] + sp.encode(" ".join(str(t).split()))[:max_length - 2] + [SEP] for t in texts]
+            L = max(map(len, ids))
+            x = torch.full((len(ids), L), PAD, dtype=torch.long)
+            att = torch.zeros((len(ids), L), dtype=torch.long)
+            for i, r in enumerate(ids):
+                x[i, :len(r)] = torch.tensor(r); att[i, :len(r)] = 1
+            return {"input_ids": x, "attention_mask": att, "token_type_ids": torch.zeros_like(x)}
     texts = df.review_text.tolist()
     order = np.argsort([len(t) for t in texts])  # 길이순 → 패딩 최소화
     probs = np.empty(len(texts), dtype=np.float32)
     with torch.no_grad():
         for i in range(0, len(order), 512):
             idx = order[i:i + 512]
-            enc = tk([texts[j] for j in idx], truncation=True, max_length=128, padding=True, return_tensors="pt").to("cuda")
+            enc = tk([texts[j] for j in idx], truncation=True, max_length=128, padding=True, return_tensors="pt")
+            enc = {k: v.to("cuda") for k, v in enc.items()}
             probs[idx] = torch.softmax(m(**enc).logits.float(), -1)[:, 1].cpu().numpy()
             if i % 102400 == 0:
                 print("scored", i, flush=True)
     df["prob_neg"] = probs
+thr = THR
 df["pred_neg"] = (df.prob_neg >= thr).astype(np.int8)
 df["sent_score"] = 1 - df.prob_neg  # 0(부정) ~ 1(긍정)
 
@@ -90,7 +121,7 @@ GENERIC = set("""하다 이다 있다 되다 보다 주다 가다 오다 받다 
 나오다 버리다 그렇다 이렇다 어떻다 무슨 뭐 하나 모든 처음 계속 이번 오늘 나 내 제 우리 한 두 년 일 월 시간 곳 여기 거기
 되게 엄청 많이 많다 조금 그런 이런 저런 이제 근데 그런데 그리고 그래서 하지만 보고 해서 들다 지다 놓다 내다 대다
 말다 달다 나다 묻다 나가다 대하다 얘기 전체 쓰다 먹다 찾다 앉다 서다 넘다 들어가다 물어보다
-치과 내과 외과 정형외과 이비인후과""".split())
+치과 내과 외과 정형외과 이비인후과 성형외과 성형""".split())
 
 
 def is_informative(f):
@@ -187,6 +218,27 @@ ev = df[df.event].groupby(["month", "event_type"]).agg(n=("review_id", "size"), 
 ev.to_parquet(PROC / "events_month.parquet", index=False)
 df.groupby(["hospital_id", "month"]).agg(n=("review_id", "size"), neg=("pred_neg", "mean")).reset_index().to_parquet(
     PROC / "agg_hospital_month.parquet", index=False)
+
+# ---------- 3-1. 시술 태깅 → 지역별 시술 특화도 (성형외과 리뷰만) ----------
+ps = df[df.department == "성형외과"].copy()      # 감성 모델은 피부과까지 합쳐 학습했지만, 시술 특화 분석은 성형외과만
+ps["procs"] = ps.review_text.map(pr.tag_procedures)
+tagged = ps[ps.procs.map(len) > 0]
+long = tagged.explode("procs").rename(columns={"procs": "procedure"})  # 리뷰-시술 한 쌍이 한 행
+pr.specialization(long, tagged, ["sido_code", "sido"]).to_parquet(PROC / "agg_sido_proc.parquet", index=False)
+pr.specialization(long, tagged, ["sgg_code", "sgg", "sido"]).to_parquet(PROC / "agg_sgg_proc.parquet", index=False)
+long[long.date >= "2020-01-01"].groupby(["procedure", "month"]).agg(
+    n=("review_id", "size"), neg_rate=("pred_neg", "mean"), sent_score=("sent_score", "mean")).reset_index().to_parquet(
+    PROC / "agg_proc_month.parquet", index=False)
+lneg, lpos = long[long.pred_neg == 1], long[long.pred_neg == 0]
+pnk = lneg.groupby("procedure").tokens.apply(lambda s: top_words(s, neg_words, 7, bg=BG))
+ppos = lpos.groupby("procedure").tokens.apply(lambda s: top_words(s, pos_words, 7, bg=BGP))
+pd.DataFrame({"procedure": pr.PROCEDURES, "distinct_neg_keywords": pnk.reindex(pr.PROCEDURES).fillna("").values,
+              "pos_keywords": ppos.reindex(pr.PROCEDURES).fillna("").values}).to_parquet(PROC / "proc_keywords.parquet", index=False)
+json.dump({"department": "성형외과", "n_reviews": len(ps), "n_tagged": len(tagged), "tagged_rate": len(tagged) / len(ps),
+           "neg_rate_tagged": float(tagged.pred_neg.mean()),
+           "share_nat": (long.groupby("procedure").review_id.size() / len(tagged)).to_dict()},
+          open(PROC / "proc_info.json", "w", encoding="utf-8"), ensure_ascii=False)
+print("procedures(성형외과): tagged", len(tagged), f"/ {len(ps):,} ({len(tagged) / len(ps):.1%})")
 
 # ---------- 4. 경량 GeoJSON (좌표 소수 4자리 + 점 솎아내기) ----------
 def simplify(src, dst, step):
