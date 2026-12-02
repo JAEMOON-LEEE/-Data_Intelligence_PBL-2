@@ -13,8 +13,7 @@
 Python 3.13과 Microsoft Edge 또는 Google Chrome이 필요합니다. 아래 명령은 저장소 루트에서 시작합니다. 패키지와 모델 버전은 전처리 재현 검증에 사용한 환경을 기준으로 기재했습니다.
 
 ```sh
-python -m pip install playwright==1.65.2 kiwipiepy==0.25.1 kiwipiepy_model==0.25.0 numpy==2.5.5 regex==2026.11.30 lingua-language-detector==2.2.0 spacy==3.8.18
-python -m spacy download en_core_web_sm-3.8.0 --direct
+python -m pip install -r requirements.txt
 cd collection_preprocessing
 ```
 
