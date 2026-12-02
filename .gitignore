@@ -25,7 +25,3 @@ __pycache__/
 .ipynb_checkpoints/
 .claude/
 
-
-# 정리용 임시 폴더
-trash/
-move_to_trash.bat
