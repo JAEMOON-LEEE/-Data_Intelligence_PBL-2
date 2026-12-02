@@ -1,0 +1,37 @@
+{
+ "rows_joined": 139258,
+ "excluded_middle(4.0<=s<4.5)": 2524,
+ "empty_tokens_dropped": 450,
+ "before_dedup": 136284,
+ "conflicting_keys_dropped": 1,
+ "after_dedup": 115561,
+ "frozen_split": {
+  "new_reviews_to_train": 5,
+  "moved_by_merged_keys": 3,
+  "labeled_in_test": 400
+ },
+ "split_sizes": {
+  "train": 92445,
+  "valid": 11557,
+  "test": 11559
+ },
+ "neg_by_split": {
+  "train": 6787,
+  "valid": 848,
+  "test": 849
+ },
+ "test_by_department": {
+  "성형외과": {
+   "n": 2496,
+   "neg": 73
+  },
+  "피부과": {
+   "n": 9063,
+   "neg": 776
+  }
+ },
+ "test_with_copies": {
+  "n": 17215,
+  "neg": 854
+ }
+}
