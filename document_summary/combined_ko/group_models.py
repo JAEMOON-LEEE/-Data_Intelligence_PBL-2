@@ -227,9 +227,10 @@ def similarity(c1, c2):
     return common/math.sqrt(sum(v*v for v in c1.values())*sum(v*v for v in c2.values()))
 
 
-def extract_group(spans, limit):
+def extract_group(spans, limit, eligible_indices=None):
     scores = centrality([s.bag for s in spans])
-    order = sorted(range(len(spans)), key=lambda i: (-round(float(scores[i]),12),i))
+    candidates = range(len(spans)) if eligible_indices is None else eligible_indices
+    order = sorted(candidates, key=lambda i: (-round(float(scores[i]),12),i))
     keys = [canonical(s.text) for s in spans]
     tr, used = [], set()
     for i in order:

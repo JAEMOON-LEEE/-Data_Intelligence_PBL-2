@@ -18,6 +18,7 @@
 | 지역별 특화 | [지역 전체](results/summary_region.csv), [지역×대표 시술 호평](results/summary_region_procedure.csv) | [지역별 전체 집계](aggregates/region.csv)와 [대표 시술 집계](aggregates/regional_procedure.csv)를 각 파일의 `key`로 연결한다. [전국 대비 지역 시술 비중](aggregates/specialization_by_procedure.csv)은 `region_path`, `dept_scope`, `procedure`로 조회한다. |
 | 지역별 부정률 | [최근 6개월 지역 불만](results/summary_region_negative.csv) | [부정률 집계](aggregates/negative.csv)의 `key`로 연결한다. 분모는 해당 지역·진료과·기간에 기존 감성 판정이 있는 한국어 리뷰 수다. 2026년 6월 1일부터 11월 30일까지 작성한 리뷰를 사용했다. |
 | 추이·이벤트 | [이벤트 리뷰 요약](results/summary_event.csv) | [이벤트 집계](aggregates/event.csv)의 `key`로 연결한다. 추세선에는 `period_kind=month`의 `event_reviews`를 사용한다. `six_complete_months`는 최근 6개월 설명 카드에만 사용한다. |
+| 추이·이벤트 | [혜택별 요약](results/summary_event_benefit.csv) | 전체 기간 한국어 리뷰에서 실제로 받은 혜택 7종을 집계했다. 카드에는 `benefit_type`, `review_count`, `textrank_mmr_summary`를 사용한다. 각 모델의 두 문장에는 리뷰 ID와 0부터 시작하는 원문 문장 번호가 순서대로 연결된다. |
 
 지도 경계는 [주소와 행정구역 코드 대응표](aggregates/region_boundary_crosswalk.csv)의 2018년 코드로 연결한다. 자료에 나타난 서로 다른 지역 경로는 209개다. 시·도 15개, 시 71개, 군 16개, 구 107개에 해당한다. 12개 경로는 한 지역에 여러 옛 경계 코드가 대응한다. 예를 들어 창원시는 5개 하위 경계로 나뉜다. 같은 지역의 수치를 이 경계마다 표시한 뒤 다시 합산하면 리뷰 수가 부풀려진다. 총계를 구할 때는 행정구역 수준과 진료과 범위 하나를 선택하고, 지역 키별로 한 번만 집계한다.
 
