@@ -1,4 +1,4 @@
-"""Build Korean trend annotations from the dashboard's TextRank+MMR evidence.
+"""Export the dashboard's extractive TextRank+MMR summaries as trend annotations.
 
 Run with --points and --reviews in the project's Korean preprocessing environment.
 Use --inspect to review the selected source sentences locally.
@@ -11,7 +11,6 @@ import sys
 from collections import defaultdict
 from datetime import date
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
-from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -44,31 +43,6 @@ EXPECTED_POINTS = {
     for department in ("성형외과", "피부과")
     for kind in TARGET_SENTIMENT
 }
-
-# Bind the reviewed chart copy to the actual source sentences used to write it.
-CAPTIONS = {
-    ("성형외과", "최고", "2025-05"): (
-        "da7a83ca223bb9f706b620688f3d9a7d8380c022c75bb8eebd98b4b6685406cd",
-        "필요 이상으로 수술을 권한다는 불만이 일부 후기에서 나옴",
-        "과잉진료라고 느낀 상담과 불필요하다고 느낀 수술 권유",
-    ),
-    ("성형외과", "최저", "2026-11"): (
-        "4d431471d4b6ff9b4f29b179b31dbcf8e893279a0777f2f747ca361030094b61",
-        "수술 전 친절한 상담과 자세한 설명이 결정에 도움 됐다는 후기",
-        "수술 효과를 자세히 들은 경험과 재상담 후 수술을 결정한 경험",
-    ),
-    ("피부과", "최고", "2025-06"): (
-        "b3ece3ad579bd5b907d211aa3cd21e3dc1b24f2c9aa0f9008b5decb1e17191cb",
-        "불친절한 응대와 시술 설명·주의사항 안내가 부족했다는 불만",
-        "응대가 불친절했다는 경험과 시술 설명·주의사항 안내가 부족했다는 경험",
-    ),
-    ("피부과", "최저", "2026-11"): (
-        "a879c5c47e836c8efbe60700f067a33e44062b65da6baecb61b78107a4e6bc80",
-        "친절한 상담과 피부 상태를 살핀 뒤 치료 방향을 안내한 점에 호평",
-        "친절한 상담·안내와 피부 상태를 확인한 뒤 치료 방향을 제안한 경험",
-    ),
-}
-
 
 def read_rows(path, fields):
     with path.open(encoding="utf-8-sig", newline="") as stream:
@@ -176,11 +150,6 @@ def select_evidence(kiwi, key, reviews):
     return [spans[index] for index in indices]
 
 
-def evidence_key(key, evidence):
-    parts = [key, [[span.rid, span.idx, span.text] for span in evidence]]
-    return sha256(json.dumps(parts, ensure_ascii=False).encode("utf-8")).hexdigest()
-
-
 def summarize(points, groups, inspect=False):
     kiwi = prep.make_kiwi(workers=1)
     rows = []
@@ -192,28 +161,22 @@ def summarize(points, groups, inspect=False):
             raise ValueError(f"요약할 리뷰 수가 대상 건수와 맞지 않습니다: {key}")
 
         evidence = select_evidence(kiwi, key, reviews)
-        signature = evidence_key(key, evidence)
         if inspect:
             print(json.dumps({
                 "지점": key,
                 "요약리뷰수": sample_size,
-                "근거_해시": signature,
                 "근거": [{"review_id": span.rid, "문장순번": span.idx, "문장": span.text}
                          for span in evidence],
             }, ensure_ascii=False))
             continue
-        reviewed = CAPTIONS.get(key)
-        if reviewed is None or signature != reviewed[0]:
-            raise ValueError(f"선택 근거가 달라졌습니다. --inspect로 주석을 검토하세요: {key}")
 
-        _, annotation, evidence_text = reviewed
         sample_label = " 표본" if sample_size < target_count else ""
         rows.append({
             **point,
             "요약리뷰수": sample_size,
-            "주석": annotation,
-            "근거": f"{point['대상']}{sample_label} {sample_size}건에서 추출한 근거: {evidence_text}",
-            "요약방식": "TextRank+MMR 근거 추출 및 주석 편집",
+            "주석": "\n".join(span.text for span in evidence),
+            "근거": f"{point['대상']}{sample_label} {sample_size}건에서 문장 {len(evidence)}개 추출",
+            "요약방식": "TextRank+MMR",
         })
     return rows
 
