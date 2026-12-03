@@ -8,11 +8,14 @@ import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
+import streamlit.components.v1 as components
+import plotly.io as pio
 from plotly.subplots import make_subplots
 
 ROOT = Path(__file__).resolve().parent.parent
 PROC = ROOT / "data" / "processed"
 SOUT = ROOT / "sentiment" / "out"
+TEAM = ROOT / "document_summary" / "combined_ko"
 sys.path.insert(0, str(ROOT / "sentiment"))
 import importlib  # noqa: E402
 
@@ -28,7 +31,10 @@ CYAN, ORANGE, AQUA, TRACK = "#3fc8ff", "#f5a03a", "#2ee6b0", "#12305a"
 SEQ = [[0, "#0d2547"], [0.4, "#1b4f8f"], [0.75, "#2f8fe0"], [1, "#7fdcff"]]
 DIV = [[0, "#7fdcff"], [0.25, "#2f8fe0"], [0.5, "#1a3560"], [0.75, "#d9822b"], [1, "#ffc27a"]]
 DEPT_COLOR = {"성형외과": CYAN, "피부과": ORANGE}
-EVENT_COLOR = {"할인": CYAN, "프로모션": ORANGE, "기타": AQUA}
+# 실제로 받은 혜택 7종 (collection_preprocessing/benefit_rules.py), 건수 많은 순
+EVENT_COLOR = {"가격할인·특가": CYAN, "무료시술·관리": AQUA, "사은품·경품": ORANGE, "1+1·추가회차": "#b48cff",
+               "포인트·적립금": "#ff6b8b", "할인쿠폰": "#ffd84d", "캐시백·페이백": "#8fa3bf"}
+BENEFITS = list(EVENT_COLOR)
 WEST = {"인천", "서울", "경기", "충남", "세종", "대전", "전북", "광주", "전남", "제주"}
 PIN_POS = {"인천": "middle left", "서울": "top left", "충남": "middle left", "대전": "bottom center", "충북": "top right",
            "부산": "middle right", "울산": "middle right", "경남": "bottom center", "광주": "middle left", "전남": "bottom center"}
@@ -70,7 +76,7 @@ div[data-testid="stVerticalBlockBorderWrapper"]:has(> div > div[data-testid="stV
 .msum.neg .q {{border-left-color:{ORANGE};}}
 .note {{font-size:1.4rem !important; color:{INK2}; margin:0;}}
 .row {{display:flex; justify-content:space-between; font-size:1.68rem; padding:.22rem .1rem; border-bottom:1px dashed rgba(120,170,230,.25);}}
-.row .k {{color:{INK2};}} .row .v {{color:#fff; font-weight:700;}}
+.row .k {{color:{INK2}; white-space:nowrap; margin-right:12px;}} .row .v {{color:#fff; font-weight:700; text-align:right;}}
 div[data-testid="stButtonGroup"] button {{padding:.2rem .5rem; min-height:2.6rem;}}
 div[data-testid="stButtonGroup"] button p {{font-size:1.60rem;}}
 [data-testid="stTab"], button[data-baseweb="tab"], button[role="tab"] {{background:rgba(20,70,140,.5); border:1px solid rgba(90,180,255,.4); border-radius:4px 4px 0 0; padding:.3rem 1rem; margin-right:.25rem; height:auto !important; min-height:3.4rem;}}
@@ -114,6 +120,24 @@ def load(stamp=None):
         d[n] = pd.read_parquet(f) if f.exists() else None
     f = ROOT / "document_summary" / "results" / "evaluation_by_model.csv"
     d["sum_eval"] = pd.read_csv(f) if f.exists() else None
+    # 문서요약 팀 최종 결과 (document_summary/combined_ko, TextRank+MMR)
+    T = {}
+    for n, f in [("hosp", "summary_hospital"), ("hp", "summary_hospital_procedure"), ("reg", "summary_region"),
+                 ("rp", "summary_region_procedure"), ("neg", "summary_region_negative"), ("ev", "summary_event"),
+                 ("evb", "summary_event_benefit")]:
+        fp = TEAM / "results" / f"{f}.csv"
+        if fp.exists():
+            t = pd.read_csv(fp, dtype={"hospital_id": str, "key": str, "period": str})
+            if "summary_status" not in t:
+                t["summary_status"] = "ok"
+            T[n] = t
+    fp = TEAM / "aggregates" / "region_boundary_crosswalk.csv"
+    if fp.exists():
+        xw = pd.read_csv(fp, dtype={"sido_code": str, "sigungu_code": str})
+        T["sido_path"] = xw[xw.region_level == "시도"].drop_duplicates("sido_code").set_index("sido_code").region_path.to_dict()
+        sg = xw[xw.region_level != "시도"].assign(depth=lambda x: x.region_path.str.count("/"))
+        T["sgg_path"] = sg.sort_values("depth").drop_duplicates("sigungu_code", keep="last").set_index("sigungu_code").region_path.to_dict()
+    d["team"] = T
     return d
 
 
@@ -128,7 +152,8 @@ def centroids(_geo):
     return {**out, **LABEL_POS}
 
 
-D = load(tuple(sorted((f.name, f.stat().st_mtime_ns) for f in PROC.iterdir() if f.is_file())))
+D = load(tuple(sorted((f.name, f.stat().st_mtime_ns) for f in list(PROC.iterdir()) + list((TEAM / "results").glob("*.csv"))
+                       if f.is_file())))
 for g in (D["sido_geo"], D["sgg_geo"]):
     for f in g["features"]:
         f["id"] = f["properties"]["code"]
@@ -169,7 +194,8 @@ def gauge(value, vmax, center, label, color=CYAN):
     fig = go.Figure(go.Pie(values=[v, 1 - v], hole=0.8, sort=False, direction="clockwise", rotation=0,
                            marker=dict(colors=[color, TRACK], line=dict(width=0)), textinfo="none", hoverinfo="skip"))
     fig.add_annotation(text=f"<b>{center}</b>", x=0.5, y=0.55, showarrow=False, font=dict(size=45, color="#fff"))
-    fig.add_annotation(text=label, x=0.5, y=0.32, showarrow=False, font=dict(size=18, color=INK2))
+    two = "<br>" in label
+    fig.add_annotation(text=label, x=0.5, y=0.27 if two else 0.32, showarrow=False, font=dict(size=16 if two else 18, color=INK2))
     fig.update_layout(height=260, margin=dict(l=0, r=0, t=0, b=0), paper_bgcolor="rgba(0,0,0,0)", showlegend=False)
     return fig
 
@@ -183,6 +209,61 @@ def gauges(items):
             _GAUGE_N[0] += 1
             st.plotly_chart(gauge(*it), width="stretch", config=NOBAR, key=f"gauge_{_GAUGE_N[0]}")
 
+
+
+@st.cache_resource
+def _plotlyjs():
+    from plotly.offline import get_plotlyjs
+    return get_plotlyjs()
+
+
+def map_gauge_html(fig, data, default_code):
+    """지도(plotly) 아래 게이지 3개를 붙인 HTML. 지역 위에 마우스를 올리면 게이지가 그 지역 값으로 바뀐다."""
+    fj = pio.to_json(fig)
+    return f"""<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+body{{margin:0;background:transparent;font-family:"Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;color:#fff;overflow:hidden}}
+#cap{{text-align:center;color:{INK2};font-size:17px;margin:4px 0 0}} #cap b{{color:#fff}}
+#g{{display:flex;justify-content:space-around}} .gg{{width:33%;text-align:center}}
+.gg svg{{width:260px;height:260px}} .v{{font-size:40px;font-weight:700}} .l{{font-size:15px;fill:{INK2}}}
+</style><script>{_plotlyjs()}</script></head><body>
+<div id="map" style="width:100%;height:680px"></div><div id="cap"></div><div id="g"></div>
+<script>
+const FIG={fj}; const D={json.dumps(data, ensure_ascii=False)};
+const CY="{CYAN}", OR="{ORANGE}", TR="{TRACK}", NATL="전국";
+FIG.layout.autosize=true; delete FIG.layout.width;
+Plotly.newPlot("map", FIG.data, FIG.layout, Object.assign({json.dumps(MAP_CFG)}, {{responsive:true}})).then(gd=>{{
+  const fit=()=>Plotly.Plots.resize(gd);
+  window.addEventListener("resize", fit); setTimeout(fit, 200); setTimeout(fit, 1000);
+  gd.on("plotly_hover", e=>{{const m=e.points[0].data.meta; if(m) show(String(m));}});
+}});
+function pct(x){{return (x*100).toFixed(1)+"%";}}
+function arc(f, sgn, r){{
+  if(f<=0) return "";
+  if(f>=0.999) return `<circle cx="130" cy="130" r="${{r}}" fill="none" stroke="COL" stroke-width="18"/>`;
+  const t=sgn*f*2*Math.PI, x=130+r*Math.sin(t), y=130-r*Math.cos(t);
+  return `<path d="M130 ${{130-r}} A ${{r}} ${{r}} 0 ${{f>0.5?1:0}} ${{sgn>0?1:0}} ${{x.toFixed(2)}} ${{y.toFixed(2)}}" fill="none" stroke="COL" stroke-width="18"/>`;
+}}
+function donut(f, sgn, color, val, l1, l2){{
+  const r=118;
+  return `<div class="gg"><svg viewBox="0 0 260 260"><circle cx="130" cy="130" r="${{r}}" fill="none" stroke="${{TR}}" stroke-width="18"/>
+  ${{arc(f,sgn,r).replace("COL",color)}}<line x1="130" y1="${{130-r-12}}" x2="130" y2="${{130-r+12}}" stroke="#fff" stroke-width="2"/>
+  <text x="130" y="132" text-anchor="middle" class="v" fill="${{color}}">${{val}}</text>
+  <text x="130" y="168" text-anchor="middle" class="l">${{l1}}</text><text x="130" y="182" text-anchor="middle" class="l">${{l2}}</text></svg></div>`;
+}}
+// 진료과별로 가장 차이가 큰 지역이 원 한 바퀴가 되도록 맞춘다
+const SC=[0,1,2].map(i=>Math.max(0.001,...Object.values(D).map(d=>d.rows[i].v===null?0:Math.abs(d.rows[i].v-d.rows[i].base))));
+function show(code){{
+  const d=D[code]; if(!d) return;
+  document.getElementById("cap").innerHTML=`<b>${{d.name}}</b> 부정률 · 평균 = 0`;
+  document.getElementById("g").innerHTML=d.rows.map((o,i)=>{{
+    if(o.v===null) return donut(0,1,CY,"-",(i===0?"전국":o.lab)+" 평균 "+pct(o.base),"");
+    const dd=o.v-o.base, sg=dd>=0?1:-1, col=dd>0?OR:CY;
+    const val=(dd>0?"+":dd<0?"−":"±")+Math.abs(dd*100).toFixed(1)+"%p";
+    return donut(Math.abs(dd)/SC[i], sg, col, val, (i===0?"전국":o.lab)+" 평균 "+pct(o.base), "");
+  }}).join("");
+}}
+show("{default_code}");
+</script></body></html>"""
 
 @st.cache_data
 def shapes(_geo, key):
@@ -258,7 +339,7 @@ def korea_map(df, geo, code_col, z, scale, zmin, zmax, zmid, hover_cols, hover_t
             txt = rich[c]
         tips[c] = txt
         fig.add_trace(go.Scatter(x=xs, y=ys, mode="lines", fill="toself", fillcolor=col, hoveron="fills",
-                                 line=dict(color="rgba(140,210,255,.55)", width=0.8), text=txt, hoverinfo="text", name=""))
+                                 line=dict(color="rgba(140,210,255,.55)", width=0.8), text=txt, hoverinfo="text", name="", meta=str(c)))
     if show_scale:
         fig.add_trace(go.Scatter(x=[None], y=[None], mode="markers", hoverinfo="skip",
                                  marker=dict(colorscale=scale, cmin=lo, cmax=hi, color=[lo], showscale=True,
@@ -356,6 +437,38 @@ def msum(kind, code, level, dept="전체", proc="", title="", neg=True):
                 f'</div>{qs}</div>', unsafe_allow_html=True)
 
 
+TSTATUS = {"no_reviews": "해당 조건의 리뷰가 없습니다", "no_eligible_evidence": "요약할 근거 문장이 없습니다"}
+
+
+def team_path(code, level):
+    """대시보드 지역 코드(2018 경계) → 문서요약 팀 region_path."""
+    T = D["team"]
+    key = "sido_path" if level == "시도" else "sgg_path"
+    return T.get(key, {}).get(str(code))
+
+
+def tsum(name, title, neg=True, **cond):
+    """문서요약 팀 최종 요약(TextRank+MMR)을 인용 블록으로 표시."""
+    t = D["team"].get(name)
+    if t is None:
+        return None
+    m = t
+    for k, v in cond.items():
+        m = m[m[k].astype(str) == str(v)]
+    if not len(m):
+        st.markdown(f'<div class="msum"><div class="cap">{title} · 요약 없음</div></div>', unsafe_allow_html=True)
+        return None
+    m = m.iloc[0]
+    txt = m.get("textrank_mmr_summary")
+    if not isinstance(txt, str) or not txt.strip():
+        st.markdown(f'<div class="msum"><div class="cap">{title} · {TSTATUS.get(m.summary_status, "요약 없음")}</div></div>',
+                    unsafe_allow_html=True)
+        return m
+    qs = "".join(f'<div class="q">“{html.escape(x)}”</div>' for x in txt.split("\n") if x.strip())
+    st.markdown(f'<div class="msum{" neg" if neg else ""}"><div class="cap">{title} · 리뷰 {int(m.get("input_review_count", m.get("review_count", 0))):,}건'
+                f'</div>{qs}</div>', unsafe_allow_html=True)
+    return m
+
 def hosp_gauges(hr, comp, proc):
     """선택한 병원 기준 게이지: 긍정 리뷰 수 / 비교 병원 수와 순위 / 그 시술 평균 만족도 대비."""
     n_cmp = len(comp)
@@ -451,14 +564,8 @@ with tab0:
                         hosp_gauges(hr, RK[(RK.department == hdept) & (RK.procedure == psel)], psel)
                     hall = H[H.hospital_id.astype(str) == str(hr.hospital_id)]
                     hosp_table(hr, psel, int(ncmp.get(psel, 0)), hall)
-                    msum("hosp_proc", hr.hospital_id, "병원", hdept, psel, f"{psel} 리뷰 요약", neg=False)
-                    HS = D["hospital_summary"]
-                    if HS is not None:
-                        hm = HS[HS.hospital_id.astype(str) == str(hr.hospital_id)]
-                        if len(hm):
-                            qs = "".join(f'<div class="q">“{html.escape(x)}”</div>' for x in hm.summary.iloc[0].split("\n"))
-                            st.markdown(f'<div class="msum"><div class="cap">병원 전체 요약'
-                                        f'</div>{qs}</div>', unsafe_allow_html=True)
+                    tsum("hp", f"{psel} 호평 요약", neg=False, key=f"{hr.hospital_id}|{psel}")
+                    tsum("hosp", "병원 전체 요약", neg=False, hospital_id=hr.hospital_id)
         else:
             K = RK[(RK.department == hdept) & (RK.procedure == hproc)].copy()
             K["region"] = K.sido.map(SHORT).fillna(K.sido) + " " + K.sgg
@@ -507,14 +614,8 @@ with tab0:
                         hosp_gauges(hr, K, hproc)
                     hall = H[H.hospital_id.astype(str) == str(hr.hospital_id)]
                     hosp_table(hr, hproc, len(K), hall)
-                    msum("hosp_proc", hr.hospital_id, "병원", hdept, hproc, f"{hproc} 리뷰 요약", neg=False)
-                    HS = D["hospital_summary"]
-                    if HS is not None:
-                        hm = HS[HS.hospital_id.astype(str) == str(hr.hospital_id)]
-                        if len(hm):
-                            qs = "".join(f'<div class="q">“{html.escape(x)}”</div>' for x in hm.summary.iloc[0].split("\n"))
-                            st.markdown(f'<div class="msum"><div class="cap">병원 전체 요약'
-                                        f'</div>{qs}</div>', unsafe_allow_html=True)
+                    tsum("hp", f"{hproc} 호평 요약", neg=False, key=f"{hr.hospital_id}|{hproc}")
+                    tsum("hosp", "병원 전체 요약", neg=False, hospital_id=hr.hospital_id)
 
 # =====================================================================
 with tab1:
@@ -564,12 +665,19 @@ with tab1:
                 top, n_tag = one.spec.idxmax(), int(one.n_tagged.iloc[0])
                 pk = D["proc_keywords"]
                 kw = pk[pk.department == sdept].set_index("procedure").distinct_neg_keywords.get(top, "")
-                fb = (f"<b>{region}</b>은(는) 긍정 시술 리뷰 {n_tag:,}건 중 <span class='hot'>{top}</span> 언급이 전국 평균의 "
-                      f"<b>{one.spec.max():.2f}배</b>로 가장 특화돼 있습니다. {top} 부정률은 {pct(one.loc[top, 'neg_rate'])}입니다."
-                      + (f" 전국적으로 {top} 불만에는 '{kw}' 같은 표현이 많습니다." if kw else "")
-                      + (" <span class='note'>(표본 적음 · 참고용)</span>" if n_tag < MIN_N[level] else ""))
-                st.markdown(f'<div class="summary">{summary(region, fb)}</div>', unsafe_allow_html=True)
-                msum("pos_proc", one[code].iloc[0], level, sdept, top, f"{top} 호감 요약 (긍정 리뷰)", neg=False)
+                rows([("지역", region), ("긍정 시술 리뷰", f"{n_tag:,}건" + (" (표본 적음)" if n_tag < MIN_N[level] else "")),
+                      ("최고 특화 시술", top), ("특화도", f"{one.spec.max():.2f}배"),
+                      (f"{top} 부정률", pct(one.loc[top, "neg_rate"]))]
+                     + ([(f"{top} 주요 불만", kw)] if kw else []))
+                tp = team_path(one[code].iloc[0], level)
+                trp = D["team"].get("rp")
+                tproc = None
+                if trp is not None and tp:
+                    mm = trp[(trp.region_path == tp) & (trp.dept_scope == sdept)]
+                    tproc = mm.procedure.iloc[0] if len(mm) else None
+                tsum("rp", f"{tproc or top} 호평 요약" + (" (요약 팀 집계 기준 대표 시술)" if tproc and tproc != top else ""),
+                     neg=False, region_path=tp, dept_scope=sdept)
+                tsum("reg", "지역 리뷰 요약", neg=False, region_path=tp, dept_scope=sdept)
         with panel("지역별 대표 시술"):
             sp = D["agg_sido_proc"]
             sp = sp[(sp.department == sdept) & sp.procedure.isin(PR)]
@@ -618,6 +726,27 @@ with tab2:
             kwr = ", ".join(sd[(sd.sido == r.sido) & ((sd.department == dept) | (dept == "전체"))].distinct_neg_keywords.dropna())
         return list(dict.fromkeys(k_ for k_ in kwr.split(", ") if k_))[:k]
 
+    # 지역별 비교: 전체(전국 평균 대비), 성형외과·피부과(각 진료과 평균 대비)
+    CMP = [("전체", NAT, H)] + [(dp, DEPT_RATE.get(dp, 0), H[H.department == dp]) for dp in ("성형외과", "피부과")]
+    CMPT = {}
+    for lab, base, hh in CMP:
+        g = hh.groupby(code2).agg(n=("n_reviews", "sum"), neg=("neg", "sum"))
+        CMPT[lab] = (base, g)
+
+    def cmp_rows(c):
+        out = []
+        for lab, (base, g) in CMPT.items():
+            if c in g.index and g.loc[c, "n"] > 0:
+                v = float(g.loc[c, "neg"] / g.loc[c, "n"])
+                out.append((lab, v, base, int(g.loc[c, "n"])))
+            else:
+                out.append((lab, None, base, 0))
+        return out
+
+    def cmp_txt(v, base):
+        d = (v - base) * 100
+        return f"{'전국' if base == NAT else '평균'} {pct(base)}보다 {abs(d):.1f}%p {'높음' if d > 0 else '낮음' if d < 0 else '같음'}"
+
     rich = {}
     for _, rr in RG.iterrows():
         d = (rr.neg_rate - mid) * 100
@@ -635,7 +764,7 @@ with tab2:
                         RG.n < min_n, pins2, 680, "부정률",
                         dict(tickformat=".0%", tickvals=[v for v in [mid - vmax, mid, mid + vmax] if v >= 0]),
                         rich=rich)
-        st.plotly_chart(fig, width="stretch", config=MAP_CFG, )
+        map_slot = st.empty()
         st.markdown(f'<p class="note">색 = {dept} 평균 부정률({pct(mid)}) 대비. 주황 = 평균보다 부정 리뷰가 많음, 하늘색 = 적음. '
                     f'흐린 지역 = 리뷰 {min_n}건 미만. 지역에 마우스를 올리면 요약이 뜹니다.</p>', unsafe_allow_html=True)
     RR = RG[RG.n >= min_n]
@@ -656,36 +785,35 @@ with tab2:
             r = RG[RG.name == region2].iloc[0]
             kwl = neg_kw(r)
             diff = (r.neg_rate - mid) * 100
-            fb = (f"<b>{region2}</b> {dept} 리뷰 {int(r.n):,}건(병원 {int(r.n_h)}곳)의 부정률은 "
-                  f"<span class='hot'>{pct(r.neg_rate)}</span>로 평균보다 <b>{abs(diff):.1f}%p {'높습니다' if diff > 0 else '낮습니다'}</b>."
-                  + (f" 특히 많이 나온 불만: {', '.join(kwl)}." if kwl else ""))
-            st.markdown(f'<div class="summary">{summary(region2, fb)}</div>', unsafe_allow_html=True)
-            msum("neg_region", r[code2], level2, dept, "", "핵심 불만 요약 (부정 리뷰)")
+            rows([(f"{dept} 리뷰", f"{int(r.n):,}건"), ("병원", f"{int(r.n_h):,}곳"),
+                  ("부정률", pct(r.neg_rate)), ("평균 대비", f"{diff:+.1f}%p (평균 {pct(mid)})")]
+                 + ([("주요 불만", ", ".join(kwl[:3]))] if kwl else []))
+            tsum("neg", "최근 6개월 불만 요약 (26.06~11)", region_path=team_path(r[code2], level2), dept_scope=dept)
         with panel("병원 (리뷰 많은 순)"):
             hs = HH[(HH.sido_code == r.sido_code) if level2 == "시도" else (HH.sgg_code == r.sgg_code)]
             hs = hs[hs.n_reviews >= 10].sort_values("n_reviews", ascending=False).head(8)
             rows([(h if len(h) <= 14 else h[:13] + "…", f"부정 {pct(v)}") for h, v in zip(hs.hospital_name, hs.neg_rate)])
-            HS = D["hospital_summary"]
-            if HS is not None and len(hs):
+            if len(hs):
                 hsel = st.selectbox("병원 요약", hs.hospital_name.tolist(), key=f"s_hosp_{level2}_{dept}_{region2}",
                                     label_visibility="collapsed")
                 hr = hs[hs.hospital_name == hsel].iloc[0]
-                hm = HS[HS.hospital_id.astype(str) == str(hr.hospital_id)]
-                if len(hm):
-                    qs = "".join(f'<div class="q">“{html.escape(t)}”</div>' for t in hm.summary.iloc[0].split("\n"))
-                    st.markdown(f'<div class="msum"><div class="cap">병원 요약 · 리뷰 {int(hm.input_review_count.iloc[0])}건 · '
-                                f'부정률 {pct(hr.neg_rate)}</div>{qs}</div>', unsafe_allow_html=True)
-    with C:
-        gauges([(mid, 0.2, pct(mid), f"{dept} 부정률", ORANGE if mid > NAT else CYAN),
-                (DEPT_RATE.get("성형외과", 0), 0.2, pct(DEPT_RATE.get("성형외과", 0)), "성형외과 부정률"),
-                (DEPT_RATE.get("피부과", 0), 0.2, pct(DEPT_RATE.get("피부과", 0)), "피부과 부정률", ORANGE)])
+                tsum("hosp", f"병원 요약 · 부정률 {pct(hr.neg_rate)}", neg=False, hospital_id=hr.hospital_id)
+    # 지도 + 게이지를 한 화면(HTML)으로 묶어서, 지역에 마우스를 올리면 아래 게이지가 바로 바뀌게 한다
+    GD = {}
+    for _, rr in RG.iterrows():
+        GD[str(rr[code2])] = {"name": rr["name"], "rows": [
+            {"lab": lab, "v": v, "base": base} for lab, v, base, n_ in cmp_rows(rr[code2])]}
+    map_slot.empty()
+    with map_slot.container():
+        components.html(map_gauge_html(fig, GD, str(r[code2])), height=680 + 310, scrolling=False)
 
 # =====================================================================
 with tab3:
     L, C, R = st.columns([1, 1.75, 1], gap="small")
     DM, EV = D["agg_dept_month"], D["events_month"]
     er = EV.assign(neg=lambda x: x.n * x.neg_rate).groupby("event_type")[["neg", "n"]].sum()
-    er = (er.neg / er.n).reindex(["할인", "프로모션", "기타"])
+    ecnt = er.n.reindex(BENEFITS).fillna(0).astype(int)
+    er = (er.neg / er.n).reindex(BENEFITS)
     recent = {}
     for dname in DEPT_COLOR:
         x = DM[DM.department == dname].sort_values("month").assign(neg=lambda d: d.n * d.neg_rate)
@@ -698,7 +826,7 @@ with tab3:
         start = c2.selectbox("시작", ["2022-01", "2023-01", "2024-01", "2025-01"], index=1, key="t_start",
                              label_visibility="collapsed")
         with st.container(border=True):
-            fig = make_subplots(rows=2, cols=1, shared_xaxes=True, row_heights=[0.68, 0.32], vertical_spacing=0.06)
+            fig = make_subplots(rows=2, cols=1, shared_xaxes=True, row_heights=[0.52, 0.48], vertical_spacing=0.05)
             if series == "진료과":
                 lines = [(d, c, DM[(DM.department == d) & (DM.month >= start) & (DM.n >= 30)]) for d, c in DEPT_COLOR.items()]
             else:
@@ -713,43 +841,33 @@ with tab3:
             ev = EV[EV.month >= start]
             for et, col in EVENT_COLOR.items():
                 x = ev[ev.event_type == et]
-                fig.add_trace(go.Bar(x=x.month, y=x.n, name=f"이벤트: {et}", marker_color=col,
-                                     hovertemplate=f"{et} 언급 %{{y:,}}건<extra></extra>"), 2, 1)
-            # 이벤트 주석: 이벤트 언급이 많았던 달 상위 3개에 점선 + (언급 건수, 그 달 이벤트 리뷰 부정률)
-            em = ev.assign(neg=lambda x: x.n * x.neg_rate).groupby("month")[["n", "neg"]].sum()
-            for i, (m, r) in enumerate(em.sort_values("n", ascending=False).head(3).sort_index().iterrows()):
-                kinds = ev[ev.month == m].set_index("event_type").n
-                kt = " · ".join(f"{k} {int(v)}" for k, v in kinds.sort_values(ascending=False).items())
-                fig.add_vline(x=m, line_dash="dot", line_color=ORANGE, row=1, col=1)
-                fig.add_annotation(x=m, y=1 - i * 0.13, yref="y domain", showarrow=False, xanchor="right", yanchor="top",
-                                   text=f"{m:%Y.%m} 이벤트 {int(r.n):,}건 ({kt}) · 부정 {r.neg / r.n:.1%}",
-                                   font=dict(size=17, color=ORANGE), bgcolor="rgba(7,28,64,.8)", row=1, col=1)
-            style(fig, 620, legend=True).update_layout(barmode="stack", hovermode="x unified", margin=dict(t=80),
+                fig.add_trace(go.Bar(x=x.month, y=x.n, name=et, marker_color=col,
+                                     hovertemplate=f"{et} %{{y:,}}건<extra></extra>"), 2, 1)
+            style(fig, 820, legend=True).update_layout(barmode="stack", hovermode="x unified", margin=dict(t=80),
                                                        legend=dict(y=1.02, yanchor="bottom"))
             fig.update_xaxes(dtick="M12", tickformat="%Y")
             fig.update_yaxes(title_font=dict(size=20, color=INK2))
             fig.update_yaxes(tickformat=".0%", title_text="부정 리뷰 비율", row=1, col=1)
-            fig.update_yaxes(title_text="이벤트 언급", row=2, col=1)
+            fig.update_yaxes(title_text="받은 혜택 (혜택별)", row=2, col=1)
             st.plotly_chart(fig, width="stretch", config={"displaylogo": False})
             if series == "시술":
                 st.multiselect("시술 (최대 3개)", PROCEDURES, default=["눈", "필러/보톡스", "피부/레이저"], max_selections=3, key="t_procs")
-            st.markdown('<p class="note">월 리뷰 30건 미만 구간 제외. 최근 몇 달은 수집 시점과 가까워 리뷰 구성이 달라질 수 있어 해석에 주의.</p>',
-                        unsafe_allow_html=True)
         gauges([(recent["성형외과"][0], 0.2, pct(recent["성형외과"][0]), "성형외과 최근 6개월 부정률"),
                 (recent["피부과"][0], 0.2, pct(recent["피부과"][0]), "피부과 최근 6개월 부정률", ORANGE),
-                (er["할인"], 0.2, pct(er["할인"]), "할인 언급 리뷰 부정률", ORANGE)])
+                (er["가격할인·특가"], 0.2, pct(er["가격할인·특가"]), "가격할인·특가 리뷰 부정률", ORANGE)])
     with L:
-        with panel("이벤트 종류별 부정 리뷰 비율"):
-            ev_all = pd.concat([pd.Series({"전체 평균": NAT}), er])
-            st.plotly_chart(hbar(ev_all.values, ev_all.index, ["#2b4f80"] + [EVENT_COLOR[k] for k in er.index], 300, pct),
+        with panel("혜택 종류별 부정 리뷰 비율"):
+            ok = ecnt[ecnt >= 10].index      # 10건 미만 혜택은 비율이 의미 없어 막대에서 뺀다
+            ev_all = pd.concat([pd.Series({"전체 평균": NAT}), er.reindex(ok).fillna(0)])
+            st.plotly_chart(hbar(ev_all.values, ev_all.index, ["#2b4f80"] + [EVENT_COLOR[k] for k in ok], 360, pct),
                             width="stretch", config=NOBAR)
-        with panel("이벤트 언급 건수"):
-            cnt = EV.groupby("event_type").n.sum().reindex(["할인", "프로모션", "기타"])
-            rows([(k, f"{int(v):,}건") for k, v in cnt.items()] + [("합계", f"{int(cnt.sum()):,}건")])
-        with panel("이벤트 불만 요약"):
-            esel = st.segmented_control("이벤트", ["할인", "프로모션", "기타"], default="할인", key="t_event",
-                                        label_visibility="collapsed") or "할인"
-            msum("event", "00", "전국", "전체", esel, f"{esel} 언급 부정 리뷰")
+        with panel("받은 혜택 건수"):
+            rows([(k, f"{int(v):,}건") for k, v in ecnt.items()]
+                 + [("혜택별 합계", f"{int(ecnt.sum()):,}건"), ("혜택 받은 리뷰", f"{int(info.get('benefit_reviews', 0)):,}건")])
+    with R:
+        with panel("혜택별 리뷰 요약"):
+            esel = st.selectbox("혜택", BENEFITS, key="t_benefit", label_visibility="collapsed")
+            tsum("evb", f"{esel} 리뷰 요약", neg=False, benefit_type=esel)
         PP = D["agg_sido_period"]
         if PP is not None:
             with panel("최근 6개월 부정률 변화"):
@@ -764,25 +882,6 @@ with tab3:
                 st.plotly_chart(fig, width="stretch", config=MAP_CFG)
                 st.markdown(f'<p class="note">최근 6개월({PP.recent_from.iloc[0]}~{PP.recent_to.iloc[0]}) 부정률 − 직전 6개월. '
                             '주황 = 부정 증가, 하늘색 = 감소. 흐린 지역 = 최근 리뷰 100건 미만.</p>', unsafe_allow_html=True)
-    with R:
-        with panel("흐름 요약"):
-            txt = [f"<b>{d}</b> 최근 6개월 부정률 {pct(a)} (직전 6개월 {pct(b)}, {'▲' if a > b else '▼'} {abs(a - b) * 100:.1f}%p)"
-                   for d, (a, b) in recent.items()]
-            txt.append(f"이벤트 언급 리뷰 중 <span class='hot'>할인</span> 언급 리뷰의 부정률이 {pct(er['할인'])}로 "
-                       f"전체 평균({pct(NAT)})보다 높습니다.")
-            st.markdown('<div class="summary">' + "<br>".join(txt) + "</div>", unsafe_allow_html=True)
-        with panel("최근 6개월 불만 요약"):
-            sd3 = (D["agg_sido_period"].sort_values("n_recent", ascending=False) if D["agg_sido_period"] is not None else None)
-            opts3 = ["전국"] + (sd3.sido.tolist() if sd3 is not None else [])
-            reg3 = st.selectbox("지역", opts3, key="t_region", label_visibility="collapsed")
-            if reg3 == "전국":
-                msum("neg_recent", "00", "전국", title="전국 최근 6개월 부정 리뷰")
-            else:
-                msum("neg_recent", sd3[sd3.sido == reg3].sido_code.iloc[0], "시도", title=f"{SHORT.get(reg3, reg3)} 최근 6개월 부정 리뷰")
-        with panel("시술별 특징적 불만 표현"):
-            pk = D["proc_keywords"]
-            kw = pk[pk.department == "성형외과"].set_index("procedure").reindex(PROCEDURES).distinct_neg_keywords.fillna("")
-            rows([(p, ", ".join(k.split(", ")[:3])) for p, k in kw.items() if k])
 
 with st.expander("모델 정보"):
     st.markdown("**최종 모델: KoELECTRA** — 사람 라벨 395건에서 LR과 동점, 두 모델 판정이 갈린 리뷰 177건 짝비교에서 "
@@ -791,20 +890,3 @@ with st.expander("모델 정보"):
         st.dataframe(D["comp"][["model", "accuracy", "neg_precision", "neg_recall", "neg_f1"]]
                      .rename(columns={"model": "모델", "accuracy": "정확도", "neg_precision": "부정 정밀도",
                                       "neg_recall": "부정 재현율", "neg_f1": "부정 F1"}), hide_index=True)
-    E = D["sum_eval"]
-    if E is not None:
-        fin = E[E.get("final_selected", 0) == 1] if "final_selected" in E else E.iloc[0:0]
-        fin_ko = fin[fin.language == "ko"].model.iloc[0] if len(fin[fin.language == "ko"]) else "-"
-        used = sorted(set(D["summaries"].model)) if D["summaries"] is not None and "model" in D["summaries"] else []
-        st.markdown(f"**문서 요약 최종 선정: {fin_ko} (한국어)** — 병원 50곳 참조 요약 대비 ROUGE와 오류 분석, "
-                    "불만 보존·반복 감소를 우선해 선정 (document_summary/README.md). "
-                    f"병원 요약은 이 모델 결과, 지역·시술·기간 요약은 {', '.join(used) or '-'} 로 생성. 이름은 가렸습니다.")
-        rk = "fidelity_first_rank" if "fidelity_first_rank" in E else "selection_rank"
-        cols = ["language", "model", "hospitals", "rouge1_f1", "rouge2_f1", "rougeL_f1", "rougeLsum_f1",
-                "factual_or_reversal_hospitals", "complaint_omitted_rate", rk] + (["final_selected"] if "final_selected" in E else [])
-        st.dataframe(E[cols]
-                     .rename(columns={"language": "언어", "model": "모델", "hospitals": "평가 병원", "rouge1_f1": "ROUGE-1",
-                                      "rouge2_f1": "ROUGE-2", "rougeL_f1": "ROUGE-L", "rougeLsum_f1": "ROUGE-Lsum",
-                                      "factual_or_reversal_hospitals": "사실·의미 오류 병원", "complaint_omitted_rate": "불만 누락률",
-                                      "selection_rank": "순위", "fidelity_first_rank": "충실도 순위",
-                                      "final_selected": "최종 선정"}).round(3), hide_index=True)
