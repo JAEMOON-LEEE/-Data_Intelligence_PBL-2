@@ -3,6 +3,8 @@ raw.csv
 preprocessed_ko.csv
 preprocessed_en.csv
 preprocessed_emoji.csv
+preprocessed_en_ko*.csv
+preprocessed_ko_translated.csv
 old_ko_fingerprint.parquet
 preprocess_log.jsonl
 data/labeling/
@@ -16,6 +18,7 @@ sentiment/out/mask_log.json
 # 학습된 모델 (GitHub 100MB 제한 초과)
 sentiment/out/koelectra/
 sentiment/out/kobert/
+sentiment/out/koelectra_model/
 *.safetensors
 *.pt
 

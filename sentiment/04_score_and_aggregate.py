@@ -34,6 +34,10 @@ meta = pd.read_csv(BASE / "raw.csv", dtype=str, keep_default_na=False,
                             "hospital_name", "department", "address"])
 pre = pd.read_csv(BASE / "preprocessed_ko.csv", dtype=str, keep_default_na=False,
                   usecols=["review_id", "event_mentioned", "event_type", "text_kind"])
+_tr = BASE / "preprocessed_ko_translated.csv"   # 번역한 영어 리뷰를 한국어 리뷰와 함께 사용
+if _tr.exists():
+    pre = pd.concat([pre, pd.read_csv(_tr, dtype=str, keep_default_na=False,
+                                      usecols=["review_id", "event_mentioned", "event_type", "text_kind"])], ignore_index=True)
 text = pd.read_parquet(OUT / "text_masked.parquet")[["review_id", "review_text"]]
 tok = pd.read_parquet(OUT / "tokens.parquet")
 df = tok.merge(meta, on="review_id").merge(pre, on="review_id").merge(text, on="review_id")
@@ -48,17 +52,25 @@ if args.reuse:
     args.model = json.loads((PROC / "scoring_info.json").read_text(encoding="utf-8"))["model"]
 elif args.model == "lr":
     df["prob_neg"] = lrm["lr"].predict_proba(lrm["vec"].transform(df.tokens))[:, 1]
-elif (OUT / f"{args.model}_all.parquet").exists():
-    pre_p = pd.read_parquet(OUT / f"{args.model}_all.parquet")
-    df = df.merge(pre_p, on="review_id", how="left")
-    missing = int(df.prob_neg.isna().sum())
-    assert missing == 0, f"{args.model}_all.parquet 에 없는 리뷰 {missing}건 → 01 실행 후 만든 text_masked.parquet 로 노트북을 다시 실행"
-    print(f"{args.model}_all.parquet 의 확률 사용 ({len(pre_p):,}건)")
 else:
+    all_file = OUT / f"{args.model}_all.parquet"
+    pre_p = pd.read_parquet(all_file) if all_file.exists() else pd.DataFrame(columns=["review_id", "prob_neg"])
+    df = df.merge(pre_p, on="review_id", how="left")
+    todo = df.prob_neg.isna().to_numpy()
+    print(f"{all_file.name} 의 확률 사용 {int((~todo).sum()):,}건 / 새로 점수 매길 리뷰 {int(todo.sum()):,}건")
+if not args.reuse and args.model != "lr" and todo.any():
+    # 새 리뷰(예: 번역해서 합친 영어 리뷰)만 학습된 모델 폴더(out/<model>/)로 점수를 매겨 *_all.parquet 에 덧붙인다
+    mdir = OUT / args.model
+    if not (mdir / "config.json").exists() and (OUT / f"{args.model}_model" / "config.json").exists():
+        mdir = OUT / f"{args.model}_model"   # Colab 에서 받은 zip 을 폴더 이름 그대로 푼 경우
+    assert (mdir / "config.json").exists(), (
+        f"{mdir} 에 학습된 모델이 없음 → Colab 노트북이 내려받게 한 {args.model}_model.zip 을 풀어 이 폴더에 둘 것")
     import torch
     from transformers import AutoModelForSequenceClassification, AutoTokenizer
-    mdir = OUT / args.model
-    m = AutoModelForSequenceClassification.from_pretrained(mdir).cuda().eval().half()
+    dev = "cuda" if torch.cuda.is_available() else "cpu"
+    m = AutoModelForSequenceClassification.from_pretrained(mdir).to(dev).eval()
+    if dev == "cuda":
+        m = m.half()
     if args.model == "koelectra":
         tk = AutoTokenizer.from_pretrained(mdir)
     else:
@@ -74,18 +86,21 @@ else:
             for i, r in enumerate(ids):
                 x[i, :len(r)] = torch.tensor(r); att[i, :len(r)] = 1
             return {"input_ids": x, "attention_mask": att, "token_type_ids": torch.zeros_like(x)}
-    texts = df.review_text.tolist()
+    texts = df.review_text[todo].fillna("").tolist()
     order = np.argsort([len(t) for t in texts])
     probs = np.empty(len(texts), dtype=np.float32)
     with torch.no_grad():
         for i in range(0, len(order), 512):
             idx = order[i:i + 512]
             enc = tk([texts[j] for j in idx], truncation=True, max_length=128, padding=True, return_tensors="pt")
-            enc = {k: v.to("cuda") for k, v in enc.items()}
+            enc = {k: v.to(dev) for k, v in enc.items()}
             probs[idx] = torch.softmax(m(**enc).logits.float(), -1)[:, 1].cpu().numpy()
             if i % 102400 == 0:
                 print("scored", i, flush=True)
-    df["prob_neg"] = probs
+    df.loc[todo, "prob_neg"] = probs
+    new = df.loc[todo, ["review_id", "prob_neg"]].astype({"prob_neg": "float32"})
+    pd.concat([pre_p, new], ignore_index=True).to_parquet(OUT / f"{args.model}_all.parquet", index=False)
+    print(f"{args.model}_all.parquet 에 {len(new):,}건 추가")
 thr = THR
 df["pred_neg"] = (df.prob_neg >= thr).astype(np.int8)
 df["sent_score"] = 1 - df.prob_neg
@@ -202,27 +217,37 @@ ev.to_parquet(PROC / "events_month.parquet", index=False)
 df.groupby(["hospital_id", "month"]).agg(n=("review_id", "size"), neg=("pred_neg", "mean")).reset_index().to_parquet(
     PROC / "agg_hospital_month.parquet", index=False)
 
-ps = df[df.department == "성형외과"].copy()
-ps["procs"] = ps.review_text.map(pr.tag_procedures)
-tagged = ps[ps.procs.map(len) > 0]
-long = tagged.explode("procs").rename(columns={"procs": "procedure"})
-pr.specialization(long, tagged, ["sido_code", "sido"]).to_parquet(PROC / "agg_sido_proc.parquet", index=False)
-pr.specialization(long, tagged, ["sgg_code", "sgg", "sido"]).to_parquet(PROC / "agg_sgg_proc.parquet", index=False)
-long[long.date >= "2020-01-01"].groupby(["procedure", "month"]).agg(
-    n=("review_id", "size"), neg_rate=("pred_neg", "mean"), sent_score=("sent_score", "mean")).reset_index().to_parquet(
-    PROC / "agg_proc_month.parquet", index=False)
-lneg, lpos = long[long.pred_neg == 1], long[long.pred_neg == 0]
-pnk = lneg.groupby("procedure").tokens.apply(lambda s: top_words(s, neg_words, 7, bg=BG))
-ppos = lpos.groupby("procedure").tokens.apply(lambda s: top_words(s, pos_words, 7, bg=BGP))
-pd.DataFrame({"procedure": pr.PROCEDURES, "distinct_neg_keywords": pnk.reindex(pr.PROCEDURES).fillna("").values,
-              "pos_keywords": ppos.reindex(pr.PROCEDURES).fillna("").values}).to_parquet(PROC / "proc_keywords.parquet", index=False)
-json.dump({"department": "성형외과", "n_reviews": len(ps), "n_tagged": len(tagged), "tagged_rate": len(tagged) / len(ps),
-           "neg_rate_tagged": float(tagged.pred_neg.mean()),
-           "spec_basis": "positive", "n_tagged_pos": int((tagged.pred_neg == 0).sum()),
-           "share_nat": (lpos.groupby("procedure").review_id.size() / int((tagged.pred_neg == 0).sum())).to_dict(),
-           "share_nat_all": (long.groupby("procedure").review_id.size() / len(tagged)).to_dict()},
-          open(PROC / "proc_info.json", "w", encoding="utf-8"), ensure_ascii=False)
-print("procedures(성형외과): tagged", len(tagged), f"/ {len(ps):,} ({len(tagged) / len(ps):.1%})")
+# 시술 분석: 성형외과·피부과 각각 따로 계산한다 (두 진료과는 다루는 시술이 달라 합치면 진료과 비중이 특화도를 왜곡함)
+DEPTS = ["성형외과", "피부과"]
+sido_p, sgg_p, month_p, kw_p, rank_p, pinfo = [], [], [], [], [], {}
+for dept in DEPTS:
+    ps = df[df.department == dept].copy()
+    ps["procs"] = ps.review_text.map(pr.tag_procedures)
+    tagged = ps[ps.procs.map(len) > 0]
+    long = tagged.explode("procs").rename(columns={"procs": "procedure"})
+    sido_p.append(pr.specialization(long, tagged, ["sido_code", "sido"]).assign(department=dept))
+    sgg_p.append(pr.specialization(long, tagged, ["sgg_code", "sgg", "sido"]).assign(department=dept))
+    month_p.append(long[long.date >= "2020-01-01"].groupby(["procedure", "month"]).agg(
+        n=("review_id", "size"), neg_rate=("pred_neg", "mean"), sent_score=("sent_score", "mean")).reset_index().assign(department=dept))
+    rank_p.append(pr.hospital_ranking(long).assign(department=dept))
+    lneg, lpos = long[long.pred_neg == 1], long[long.pred_neg == 0]
+    pnk = lneg.groupby("procedure").tokens.apply(lambda s: top_words(s, neg_words, 7, bg=BG))
+    ppos = lpos.groupby("procedure").tokens.apply(lambda s: top_words(s, pos_words, 7, bg=BGP))
+    kw_p.append(pd.DataFrame({"department": dept, "procedure": pr.PROCEDURES,
+                              "distinct_neg_keywords": pnk.reindex(pr.PROCEDURES).fillna("").values,
+                              "pos_keywords": ppos.reindex(pr.PROCEDURES).fillna("").values}))
+    n_pos = int((tagged.pred_neg == 0).sum())
+    pinfo[dept] = {"n_reviews": len(ps), "n_tagged": len(tagged), "tagged_rate": len(tagged) / len(ps),
+                   "neg_rate_tagged": float(tagged.pred_neg.mean()), "spec_basis": "positive", "n_tagged_pos": n_pos,
+                   "share_nat": (lpos.groupby("procedure").review_id.size() / n_pos).to_dict(),
+                   "share_nat_all": (long.groupby("procedure").review_id.size() / len(tagged)).to_dict()}
+    print(f"procedures({dept}): tagged", len(tagged), f"/ {len(ps):,} ({len(tagged) / len(ps):.1%})")
+pd.concat(sido_p, ignore_index=True).to_parquet(PROC / "agg_sido_proc.parquet", index=False)
+pd.concat(sgg_p, ignore_index=True).to_parquet(PROC / "agg_sgg_proc.parquet", index=False)
+pd.concat(month_p, ignore_index=True).to_parquet(PROC / "agg_proc_month.parquet", index=False)
+pd.concat(kw_p, ignore_index=True).to_parquet(PROC / "proc_keywords.parquet", index=False)
+pd.concat(rank_p, ignore_index=True).to_parquet(PROC / "agg_hosp_proc.parquet", index=False)
+json.dump(pinfo, open(PROC / "proc_info.json", "w", encoding="utf-8"), ensure_ascii=False)
 
 def simplify(src, dst, step):
     gj = json.loads(src.read_text(encoding="utf-8"))

@@ -4,6 +4,12 @@
 **이름 마스킹 → 약한 라벨·분할 → 감성 모델 비교 → 최종 모델 선정 → 전체 리뷰 감성 점수 → 지역·시술 집계 → Streamlit 대시보드**까지 수행한다.
 
 - 감성 모델은 성형외과·피부과를 **합쳐서 학습**한다 (성형외과만으로는 부정 리뷰가 701건뿐)
+- 대시보드 요약문: 문제지 '탭별 감성 지도와 요약문 함께 표시'에 맞춰 세 탭 모두 모델 요약을 보여준다. 시술 특화 탭은 지역×대표 시술의 긍정 리뷰 호감 요약, 감성 지도 탭은 지역 핵심 불만 요약(부정 리뷰)과 병원별 요약(`document_summary/results/summary_ko.csv` 의 `review_kobart_summary`), 추이·이벤트 탭은 최근 6개월 부정 리뷰 요약. 요약 모델은 문서요약 최종 선정인 **수정 KoBART**(팀 코드 `FocusDecoder` 그대로 호출, 지역 묶음은 TextRank 중요도 상위 리뷰 40건 입력). 모델이 없을 때는 `--model textrank` 로 TextRank+MMR 3문장을 만들 수 있고, 어떤 모델로 만들었는지는 대시보드에 그대로 표시된다. 사람 이름은 `mask_names.py` 로 가리고 [개인정보] 등이 남은 문장은 뺀다
+- 대시보드 탭 (문제지 분석 수준에 맞춤): ① 부위별 병원(매장 수준: 병원×시술 리뷰 만족도 순위 + 병원 요약) ② 지역 특화(브랜드 수준: 지역별 시술 호감 분포, 진료과 버튼) ③ 지역 부정률(지자체 수준: 감성 지도 + 핵심 불만 요약) ④ 추이·이벤트(시간·이벤트 주석 추세 그래프 + 이벤트 불만 요약)
+- 부위별 병원 순위: 그 병원에서 그 시술을 언급한 리뷰가 10건 이상인 병원만, 긍정률 95% 신뢰구간 하한(Wilson)으로 순위를 매긴다 (`procedures.hospital_ranking`). 리뷰 98%가 긍정이라 부정률 순으로는 0% 동점이 많고, 몇 건뿐인 100% 가 1위가 되는 것을 막기 위함. 리뷰 반응 기준이며 의료 실력 평가가 아니다
+- 시술 특화도·순위는 성형외과·피부과를 **각각 따로** 계산한다. 두 진료과는 다루는 시술이 달라(피부과: 피부/레이저·필러/보톡스·리프팅 위주, 코 0.3%·가슴 0%) 합치면 지역의 진료과 비중이 특화도를 왜곡한다. 진료과 안에서 전국 언급 비중이 2% 미만인 시술은 몇 건만으로 배수가 폭발해 제외한다 (`procedures.MIN_SHARE`)
+- 영어 리뷰 233건은 번역(`preprocessed_en_ko.csv` 의 `text_ko`)해서 한국어 리뷰와 함께 쓴다 (12/3 팀 결정). `collection_preprocessing/merge_translated_en.py` 가 번역문에 한국어 전처리(정규화·개인정보 가림·이벤트·Kiwi 형태소)를 적용해 `preprocessed_ko_translated.csv` 를 만들고, 01·04·05 단계가 이 파일을 `preprocessed_ko.csv` 뒤에 붙여 쓴다. 감성은 같은 KoELECTRA 로 판정 (전체 139,042건)
+- KoELECTRA 는 12/3 Colab 에서 같은 분할·시드로 다시 학습했고, 검증·테스트 확률이 기존과 소수점까지 같아(최대 차이 0.0) 비교표·최종 선정은 그대로다. 학습된 모델은 이제 노트북이 zip 으로 내려받게 했으니 `sentiment/out/koelectra/` 에 풀어 두면 04 단계가 새 리뷰만 점수 매긴다
 - 지역별 시술 특화 분석은 **성형외과 리뷰만** 쓴다 (`04_score_and_aggregate.py` 에서 진료과로 거름)
 - 시술 특화도는 **긍정 리뷰만으로** 계산한다: 지역 긍정 시술 리뷰 중 그 시술 언급 비중 ÷ 전국 긍정 시술 리뷰 중 비중. 언급 빈도만 보면 불만이 많은 시술도 '특화'로 잡히기 때문. 예전 빈도 기준 값은 `spec_all` 열에 비교용으로 남긴다 (12/3 기준 16개 시도 대표 시술은 두 방식이 같음)
 
@@ -24,6 +30,7 @@ PBL#2/
 │  ├─ sentiment_koelectra.ipynb          # 큰 모델 후보 ① (GPU)
 │  ├─ sentiment_kobert.ipynb             # 큰 모델 후보 ② (GPU)
 │  ├─ 04_score_and_aggregate.py          # [4] 최종 모델로 전체 리뷰 점수 + 대시보드 집계
+│  ├─ 05_summaries.py                    # [5] 탭별 요약문(TextRank+MMR) + 추이 탭 변화 지도 집계
 │  ├─ mask_names.py                      # 이름 마스킹 규칙
 │  ├─ procedures.py                      # 시술 키워드 사전·태깅·특화도
 │  ├─ geo.py / features.py               # 주소→시군구 / 1~2gram 함수
@@ -45,6 +52,9 @@ python 02_make_split.py                         # 라벨·중복 제거·분할 
 #   4) 라벨링 시트 '라벨링' 탭을 CSV로 내려받아 ../data/labeling/human_labels.csv 로 저장
 #   5) sentiment_comparison.ipynb 6번부터    → out/final_model.json (선정 결과)
 python 04_score_and_aggregate.py                # final_model.json의 모델로 점수·집계 (큰 모델이면 GPU)
+python ../document_summary/summary.py prepare ko  # 수정 KoBART 모델 받기 (처음 한 번, 인터넷 필요)
+python 05_summaries.py                          # 탭별 요약문: 최종 선정 모델(수정 KoBART)을 지역·시술·기간 묶음에 적용
+# python 05_summaries.py --model textrank       # 모델 없이 TextRank+MMR 로 대신 만들기 (~30초)
 cd ..
 streamlit run dashboard/app.py
 ```
