@@ -1,1 +1,1 @@
-{"model": "koelectra", "threshold": 0.5, "n_reviews": 139042, "excluded_reaction_only": 449, "neg_words": 2545}
+{"model": "koelectra", "threshold": 0.5, "n_reviews": 139042, "excluded_reaction_only": 449, "neg_words": 2545, "benefit_reviews": 902, "benefit_neg_rate": 0.024390243902439025}

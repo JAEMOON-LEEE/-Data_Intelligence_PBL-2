@@ -212,7 +212,12 @@ ppk = posdf.groupby("department").tokens.apply(lambda s: top_words(s, pos_words,
 pd.DataFrame({"department": dpk.index, "distinct_neg_keywords": dpk.values,
               "pos_keywords": ppk.reindex(dpk.index).values}).to_parquet(PROC / "dept_keywords.parquet", index=False)
 sd.to_parquet(PROC / "agg_sido_dept.parquet", index=False)
-ev = df[df.event].groupby(["month", "event_type"]).agg(n=("review_id", "size"), neg_rate=("pred_neg", "mean")).reset_index()
+# 이벤트 = 실제로 받은 혜택 7종(collection_preprocessing/benefit_rules.py). 한 리뷰가 여러 혜택이면 혜택마다 한 번씩 센다.
+# 번역 리뷰는 예전 분류(할인·프로모션·기타)라 혜택 집계에서 제외한다.
+BENEFITS = ("가격할인·특가", "할인쿠폰", "포인트·적립금", "캐시백·페이백", "사은품·경품", "무료시술·관리", "1+1·추가회차")
+evx = df[df.event].assign(event_type=lambda x: x.event_type.str.split("|")).explode("event_type")
+evx = evx[evx.event_type.isin(BENEFITS)]
+ev = evx.groupby(["month", "event_type"]).agg(n=("review_id", "size"), neg_rate=("pred_neg", "mean")).reset_index()
 ev.to_parquet(PROC / "events_month.parquet", index=False)
 df.groupby(["hospital_id", "month"]).agg(n=("review_id", "size"), neg=("pred_neg", "mean")).reset_index().to_parquet(
     PROC / "agg_hospital_month.parquet", index=False)
@@ -267,6 +272,7 @@ def simplify(src, dst, step):
 
 simplify(geo.GJ_SGG, PROC / "sgg_simplified.geojson", 8)
 simplify(geo.GJ_SIDO, PROC / "sido_simplified.geojson", 12)
-json.dump({"model": args.model, "threshold": thr, "n_reviews": len(df), "excluded_reaction_only": n_reaction, "neg_words": len(neg_words)},
+json.dump({"model": args.model, "threshold": thr, "n_reviews": len(df), "excluded_reaction_only": n_reaction, "neg_words": len(neg_words),
+           "benefit_reviews": int(evx.review_id.nunique()), "benefit_neg_rate": float(evx.drop_duplicates("review_id").pred_neg.mean())},
           open(PROC / "scoring_info.json", "w", encoding="utf-8"), ensure_ascii=False)
 print("done; neg rate", df.pred_neg.mean(), "hospitals", len(hosp), "sgg", len(regt))
