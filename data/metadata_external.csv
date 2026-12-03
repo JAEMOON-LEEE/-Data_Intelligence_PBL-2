@@ -2,5 +2,8 @@ dataset,용도,출처(URL),수집일,라이선스,비고
 KNU 한국어 감성사전 (SentiWord_info.json),규칙·사전 기반 감성분석,https://github.com/park1200656/KnuSentiLex,2026-11-29,저장소에 라이선스 명시 없음(GitHub license=null) — 학술 목적 사용·출처 표기,"군산대 KnuSentiLex, 14,854 항목, 극성 -2~+2"
 시군구 경계 GeoJSON (skorea-municipalities-2018-geo.json),choropleth 지도,https://github.com/southkorea/southkorea-maps (kostat/2018/json),2026-11-29,공공누리 제1유형(출처표시) — 원자료 통계청 SGIS,"2018 행정구역 기준. 이후 개편(강원·전북 특별자치도, 군위군 대구 편입, 인천 2026 개편, 전남광주통합특별시)은 sentiment/geo.py에서 2018 경계로 환원"
 시도 경계 GeoJSON (skorea-provinces-2018-geo.json),choropleth 지도,https://github.com/southkorea/southkorea-maps (kostat/2018/json),2026-11-29,공공누리 제1유형(출처표시) — 원자료 통계청 SGIS,
-KoELECTRA-base-v3 (monologg/koelectra-base-v3-discriminator),감성분석 파인튜닝 기반 모델,https://huggingface.co/monologg/koelectra-base-v3-discriminator,2026-11-29,Apache-2.0,
-지도 배경 타일 (OpenStreetMap),Folium 마커 지도 배경,https://www.openstreetmap.org/copyright,대시보드 실행 시 실시간 로드,ODbL(데이터)·CC BY-SA(타일) — 지도에 출처 표기됨,
+KoELECTRA-base-v3 (monologg/koelectra-base-v3-discriminator),감성분석 파인튜닝 기반 모델 (최종 모델),https://huggingface.co/monologg/koelectra-base-v3-discriminator,2026-11-29,Apache-2.0,
+KoBERT (skt/kobert-base-v1),감성분석 파인튜닝 기반 모델 (큰 모델 후보),https://huggingface.co/skt/kobert-base-v1,2026-11-29,Apache-2.0 (SKTBrain/KoBERT 저장소 기준. 모델 카드에는 라이선스 표기 없음),https://github.com/SKTBrain/KoBERT
+VADER (vaderSentiment),영어 규칙·사전 기반 감성분석,https://github.com/cjhutto/vaderSentiment,2026-12-02,MIT,영어 파트 (en_sentiment_eval.ipynb)
+Twitter-RoBERTa-base sentiment (cardiffnlp/twitter-roberta-base-sentiment-latest),영어 감성분석 사전학습 모델 (파인튜닝 없이 추론),https://huggingface.co/cardiffnlp/twitter-roberta-base-sentiment-latest,2026-12-02,CC BY 4.0,영어 파트 (en_sentiment_eval.ipynb)
+세계 지도 기본 데이터 (dashboard/static/world_110m.json),Plotly 지도 기본 배경 (12/2 대시보드 버전),plotly.js가 쓰는 sane-topojson의 world_110m.json (https://www.npmjs.com/package/sane-topojson),2026-12-02,원자료 Natural Earth 1:110m — 퍼블릭 도메인,"12/2 22:47 이후 대시보드는 지도를 GeoJSON으로 직접 그려 이 파일을 쓰지 않음"
