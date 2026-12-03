@@ -67,6 +67,10 @@ div[data-testid="stTab"] {{background:rgba(20,70,140,.5); border:1px solid rgba(
 div[data-testid="stTab"][aria-selected="true"] {{background:linear-gradient(180deg,#2f8fe0,#1b4f8f); box-shadow:0 0 10px rgba(63,200,255,.5);}}
 div[data-testid="stTab"] p {{font-size:1.92rem !important; font-weight:700; color:#fff;}}
 div[data-testid="stSelectbox"] *, div[data-testid="stSelectbox"] input {{font-size:1.68rem !important;}}
+div[data-testid="stSelectbox"] *, div[data-testid="stSelectbox"] input {{line-height:1.35 !important;}}
+div[data-testid="stSelectbox"] div[data-baseweb="select"] > div {{min-height:3.4rem !important; height:auto !important; align-items:center;}}
+div[data-testid="stSelectbox"] div[data-baseweb="select"] > div > div {{overflow:visible !important; padding-top:.2rem; padding-bottom:.2rem;}}
+ul[data-testid="stSelectboxVirtualDropdown"] li, div[data-baseweb="popover"] li {{font-size:1.5rem !important; line-height:1.4 !important; min-height:2.8rem;}}
 .st-key-close_pop button {{min-height:2.6rem; border:1px solid rgba(63,200,255,.6); background:rgba(20,70,140,.5);}}
 .st-key-close_pop button p {{font-size:1.3rem !important; color:#fff;}}
 div[data-baseweb="tab-highlight"], div[data-baseweb="tab-border"] {{display:none;}}
@@ -74,7 +78,8 @@ div[data-baseweb="tab-highlight"], div[data-baseweb="tab-border"] {{display:none
 
 
 @st.cache_data
-def load():
+def load(stamp=None):
+    # stamp = 데이터 파일 수정 시각. 파일이 바뀌면 캐시를 새로 읽는다
     names = ["agg_hospital", "agg_region_total", "agg_sido_dept", "agg_dept_month", "agg_sido_proc", "agg_sgg_proc",
              "agg_proc_month", "proc_keywords", "events_month"]
     d = {n: pd.read_parquet(PROC / f"{n}.parquet") for n in names}
@@ -100,7 +105,7 @@ def centroids(_geo):
     return {**out, **LABEL_POS}
 
 
-D = load()
+D = load(tuple(sorted((f.name, f.stat().st_mtime_ns) for f in PROC.iterdir() if f.is_file())))
 for g in (D["sido_geo"], D["sgg_geo"]):
     for f in g["features"]:
         f["id"] = f["properties"]["code"]
@@ -340,13 +345,13 @@ with tab1:
         pins = T.assign(label=[f"{SHORT.get(s, s)} · {p if proc == '대표 시술' else f'{v:.2f}'}"
                                for s, p, v in zip(T.sido, T.procedure, T.spec)], hot=T.spec >= 1.4)
     with C:
-        fig = korea_map(T, geo, code, "z", SEQ, -1, 1.5, None, ["name", "procedure", "spec", "n", "n_tagged", "neg_rate"],
-                        "<b>%{customdata[0]}</b><br>%{customdata[1]} 특화도 %{customdata[2]:.2f}<br>그 시술 리뷰 %{customdata[3]:,}건 · "
-                        "시술 언급 %{customdata[4]:,}건<br>부정률 %{customdata[5]:.1%}<extra></extra>", low, pins, 680, "특화도",
+        fig = korea_map(T, geo, code, "z", SEQ, -1, 1.5, None, ["name", "procedure", "spec", "n", "n_tagged", "neg_rate", "n_pos"],
+                        "<b>%{customdata[0]}</b><br>%{customdata[1]} 특화도 %{customdata[2]:.2f}<br>그 시술 리뷰 %{customdata[3]:,}건(긍정 %{customdata[6]:,}) · "
+                        "긍정 시술 리뷰 %{customdata[4]:,}건<br>부정률 %{customdata[5]:.1%}<extra></extra>", low, pins, 680, "특화도",
                         dict(tickvals=[-1, 0, 1], ticktext=["0.5배", "1배", "2배"]), leader=False)
         st.plotly_chart(fig, width="stretch", config=MAP_CFG)
-        st.markdown(f'<p class="note">특화도 = 지역의 시술 언급 비중 ÷ 전국 비중. 주황 핀 = 특화도 1.4배 이상. '
-                    f'흐린 지역 = 시술 언급 리뷰 {MIN_N[level]}건 미만(참고용).</p>', unsafe_allow_html=True)
+        st.markdown(f'<p class="note">특화도 = 지역 <b>긍정</b> 리뷰 중 그 시술 언급 비중 ÷ 전국 긍정 리뷰 중 비중(부정 판정 리뷰 제외). '
+                    f'주황 핀 = 1.4배 이상. 흐린 지역 = 긍정 시술 리뷰 {MIN_N[level]}건 미만(참고용).</p>', unsafe_allow_html=True)
     order = S.groupby("name").n_tagged.first().sort_values(ascending=False).index.tolist()
     with L:
         with panel("지역 프로필"):
@@ -363,7 +368,7 @@ with tab1:
             if len(one):
                 top, n_tag = one.spec.idxmax(), int(one.n_tagged.iloc[0])
                 kw = D["proc_keywords"].set_index("procedure").distinct_neg_keywords.get(top, "")
-                fb = (f"<b>{region}</b>은(는) 시술 언급 리뷰 {n_tag:,}건 중 <span class='hot'>{top}</span> 언급이 전국 평균의 "
+                fb = (f"<b>{region}</b>은(는) 긍정 시술 리뷰 {n_tag:,}건 중 <span class='hot'>{top}</span> 언급이 전국 평균의 "
                       f"<b>{one.spec.max():.2f}배</b>로 가장 특화돼 있습니다. {top} 부정률은 {pct(one.loc[top, 'neg_rate'])}입니다."
                       + (f" 전국적으로 {top} 불만에는 '{kw}' 같은 표현이 많습니다." if kw else "")
                       + (" <span class='note'>(표본 적음 · 참고용)</span>" if n_tag < MIN_N[level] else ""))
@@ -372,7 +377,7 @@ with tab1:
             sp = D["agg_sido_proc"]
             top_tbl = sp.loc[sp.groupby("sido").spec.idxmax()].sort_values("n_tagged", ascending=False).head(9)
             rows([(SHORT.get(s, s), f"{p} {v:.2f}배") for s, p, v in zip(top_tbl.sido, top_tbl.procedure, top_tbl.spec)])
-            st.markdown('<p class="note">시술 언급 리뷰가 많은 시도 순</p>', unsafe_allow_html=True)
+            st.markdown('<p class="note">긍정 시술 리뷰가 많은 시도 순 · 특화도는 긍정 리뷰 기준</p>', unsafe_allow_html=True)
     with C:
         spec_max = float(one.spec.max()) if len(one) else 0
         gauges([(pinfo["tagged_rate"], 1, pct(pinfo["tagged_rate"]), "시술 언급 비율 (성형외과)"),

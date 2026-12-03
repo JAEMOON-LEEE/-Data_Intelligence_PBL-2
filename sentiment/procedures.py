@@ -54,15 +54,27 @@ def tag_procedures(text: str) -> list:
 
 
 def specialization(long: pd.DataFrame, tagged: pd.DataFrame, keys: list) -> pd.DataFrame:
+    """지역별 시술 특화도. 긍정 리뷰(pred_neg == 0)만으로 계산한다.
+
+    spec = (지역 긍정 시술 리뷰 중 그 시술 언급 비중) ÷ (전국 긍정 시술 리뷰 중 그 시술 언급 비중)
+    → '많이 언급되면서 만족한 후기가 몰린 시술'. 부정률(neg_rate)·리뷰 수(n)는 전체 리뷰 기준으로 따로 둔다.
+    spec_all 은 예전 방식(전체 리뷰 기준 빈도 특화도)으로, 비교용으로 남긴다.
+    """
     g = long.groupby(keys + ["procedure"], observed=True).agg(
         n=("review_id", "size"), n_hospitals=("hospital_id", "nunique"),
         neg_rate=("pred_neg", "mean"), sent_score=("sent_score", "mean")).reset_index()
-    n_reg = tagged.groupby(keys, observed=True).review_id.size().rename("n_tagged").reset_index()
-    g = g.merge(n_reg, on=keys)
-    nat = (long.groupby("procedure").review_id.size() / len(tagged)).rename("share_nat")
-    g["share"] = g.n / g.n_tagged
+    lp, tp = long[long.pred_neg == 0], tagged[tagged.pred_neg == 0]
+    n_pos = lp.groupby(keys + ["procedure"], observed=True).review_id.size().rename("n_pos").reset_index()
+    n_reg = tagged.groupby(keys, observed=True).review_id.size().rename("n_tagged_all").reset_index()
+    n_reg_pos = tp.groupby(keys, observed=True).review_id.size().rename("n_tagged").reset_index()
+    g = g.merge(n_pos, on=keys + ["procedure"], how="left").merge(n_reg, on=keys).merge(n_reg_pos, on=keys, how="left")
+    g[["n_pos", "n_tagged"]] = g[["n_pos", "n_tagged"]].fillna(0).astype(int)
+    nat = lp.groupby("procedure").review_id.size() / len(tp)
+    nat_all = long.groupby("procedure").review_id.size() / len(tagged)
+    g["share"] = (g.n_pos / g.n_tagged.where(g.n_tagged > 0)).fillna(0)
     g["share_nat"] = g.procedure.map(nat)
     g["spec"] = g.share / g.share_nat
+    g["spec_all"] = (g.n / g.n_tagged_all) / g.procedure.map(nat_all)
     return g
 
 
