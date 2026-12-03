@@ -1,0 +1,118 @@
+{
+  "known_source_corrections": 7,
+  "effective_group_changes": {
+    "region": {
+      "changed": {},
+      "changed_in_original_sample": [],
+      "sample_removed": [],
+      "sample_added": []
+    },
+    "event": {
+      "changed": {},
+      "changed_in_original_sample": [],
+      "sample_removed": [],
+      "sample_added": []
+    },
+    "negative": {
+      "changed": {},
+      "changed_in_original_sample": [],
+      "sample_removed": [],
+      "sample_added": []
+    },
+    "regional_procedure": {
+      "changed": {
+        "서울특별시|성형외과|가슴": [
+          "ready",
+          "ready",
+          36,
+          33
+        ],
+        "서울특별시|전체|가슴": [
+          "ready",
+          "ready",
+          36,
+          33
+        ],
+        "인천광역시|성형외과|필러/보톡스": [
+          "ready",
+          "ready",
+          22,
+          21
+        ],
+        "인천광역시 / 연수구|전체|필러/보톡스": [
+          "ready",
+          "ready",
+          34,
+          33
+        ]
+      },
+      "changed_in_original_sample": [],
+      "sample_removed": [],
+      "sample_added": []
+    },
+    "hospital_procedure": {
+      "changed": {
+        "4092|가슴": [
+          "ready",
+          "ready",
+          4,
+          1
+        ],
+        "41574|눈": [
+          "ready",
+          "no_evidence",
+          1,
+          0
+        ],
+        "4092|지방": [
+          "ready",
+          "ready",
+          5,
+          3
+        ],
+        "41338|필러/보톡스": [
+          "ready",
+          "no_evidence",
+          1,
+          0
+        ],
+        "10095|필러/보톡스": [
+          "ready",
+          "no_evidence",
+          1,
+          0
+        ],
+        "37802|필러/보톡스": [
+          "ready",
+          "no_evidence",
+          1,
+          0
+        ]
+      },
+      "changed_in_original_sample": [
+        "4092|가슴",
+        "4092|지방"
+      ],
+      "sample_removed": [],
+      "sample_added": []
+    }
+  },
+  "checks": {
+    "manifests\\hospital_procedure.jsonl": {
+      "old": "ab61efc134d042ddf45147cebf1f59e51f467466e454dbe5efa688311313f3cc",
+      "new": "e6a6cd3515918cfe0a149710452f1e7922115cdf0cbc292d823919ba75dd55e7"
+    },
+    "manifests\\regional_procedure.jsonl": {
+      "old": "34a3bf559936e514be2eb0f38f51e4998c81631829fa96fc9f3310417a4bddb0",
+      "new": "045455d6166c6db84dd956e8581bfa3ed4b468764fe1b95f04a02534b10af0ca"
+    },
+    "aggregates\\hospital_procedure.csv": {
+      "old": "ec34f94a8bbb5f75b0ecfaf482a2d95c772e85ac6c83dd669e0f5337e4c4fa3a",
+      "new": "c90a6a974730f0dfda522b95942f028b05c7443e9e21e83d826f2cb1280a0edc"
+    },
+    "aggregates\\regional_procedure.csv": {
+      "old": "c9cf6deb13d35f006b87ec7e0ba7249bd9f575489102596f24c457e493df855c",
+      "new": "c9cf6deb13d35f006b87ec7e0ba7249bd9f575489102596f24c457e493df855c"
+    }
+  }
+}

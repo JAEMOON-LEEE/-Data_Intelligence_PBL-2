@@ -1,0 +1,31 @@
+﻿family,key,tag,status,input_review_count,input_ids_sha256,reused_v2
+regional_procedure,대구광역시 / 중구|피부과|코,d1a684cf50ed72e0,ready,9,5f6ff5de452ec2a9948dc0960e8c7d6638919c2cebe46138bbed8ac713e0fc2b,0
+regional_procedure,경기도 / 양평군|전체|피부/레이저,c4150a83eb2b465f,ready,11,a30faf01185de5a6a17e0eea31cdafd66621072eeaa049242dc9865aa5583bf1,0
+regional_procedure,경상남도 / 양산시|전체|리프팅,c8877cb2b5da65c0,ready,7,81197c4f7ce8cca070badab2e777e54b2e79c99e79a7334ca6684d91492f08b9,0
+regional_procedure,전북특별자치도|전체|눈,2216466998cb9dda,ready,13,f1eaa31947ed9628082699f7abd095ed5cc763d2a09b29294ee0430aec8c3362,0
+regional_procedure,서울특별시 / 광진구|전체|리프팅,64305544c4c9b502,ready,48,dfe4933d8d62c563c9cf7cb0c3da72926b9f642278a7a79f6db776da7a22059c,0
+regional_procedure,경기도 / 양평군|피부과|피부/레이저,69b6d30778d09b0a,ready,11,a30faf01185de5a6a17e0eea31cdafd66621072eeaa049242dc9865aa5583bf1,0
+regional_procedure,경기도 / 양주시|전체|피부/레이저,152717b7b17de5bf,ready,41,d5a0f3d412de59dd02e970c3ff3606b1831f552ab5cf8334e9f9030a859327c3,0
+regional_procedure,경상남도|피부과|피부/레이저,1e32938a5c8cc777,ready,37,5851fe778ac95dfdfd6955dd01aaa81219cf823b71af2c6bece9f79aa5a26a6f,0
+regional_procedure,서울특별시 / 노원구|전체|필러/보톡스,1ece7ddd84db8ea9,ready,265,6dcd03787d8e4541544b11dc87ce9da97bb0ab63272b36d8d03da56c040283a4,0
+regional_procedure,대구광역시 / 달성군|전체|피부/레이저,004e60bebe2bd0ce,ready,15,3593226fbf9561ce5caf6060846188e514b2e27cf16e31b5529bea865ce8c196,0
+regional_procedure,경기도 / 하남시|전체|피부/레이저,ac5a6287dc211d9b,ready,137,42ad6afb5a7fe95b1bd394a5fdea539068a5d42bd1aff1ae6c213e1e4109d3fc,0
+regional_procedure,경기도|전체|피부/레이저,2c90a9b8d020a402,ready,3794,896e663bcc3d3245ef8721d9ecfcbf2bce84df9fd751a49a0b82b4dab7064d0e,0
+regional_procedure,경기도 / 화성시 / 효행구|성형외과|필러/보톡스,c3eea040dbcfd62b,ready,3,af968cf577fc30ce064152e02f2b54b9fd507d7380664d95022fdcf2e611d06a,0
+regional_procedure,경상북도 / 경산시|피부과|피부/레이저,418f10479899ec4d,ready,5,6c3f95c677422569b093020203f8f3a8b648defb946cd17258a1c1f05f6bfe91,0
+regional_procedure,충청북도|전체|눈,de1252bb46938293,ready,7,4a8454a21e5492ad16eb62abf08df52a9fab24a8f03542bee3aa5edc5f92c2a4,0
+regional_procedure,경기도 / 성남시 / 수정구|성형외과|리프팅,7214afe198a1a435,ready,21,fa2bb38bcae1c393574ed0cb8d92c106ef4ec35a8eb5291f9b6e63eef5b90198,0
+regional_procedure,경기도 / 광주시|전체|필러/보톡스,30ddc253244e23f1,ready,52,29e6ef4687f730eaa624a2f4420f585a52396bcda93779c0b69df6a2d8138eea,0
+regional_procedure,경상남도|성형외과|필러/보톡스,6378a0dd7769b265,ready,57,9ea0162c22f2e4c86249b994fb2a9a9281f14fbfe16a86f561d9162b5b6a0274,0
+regional_procedure,서울특별시 / 서대문구|전체|피부/레이저,40d60b46cf20ce2b,ready,109,5985ed91fb4a13fbf1e82d225061be40b6586bcfdeed775189d63f58ade3daf7,0
+regional_procedure,경기도 / 부천시|피부과|피부/레이저,edb440a58bf5a109,ready,69,7ed2692c8e9e2255b6fe8114f96bcc1749131798eb109523bf6f9239ce05bfae,0
+regional_procedure,경기도|성형외과|피부/레이저,b526287530777064,ready,290,af164a1a65c8bea235f807314694e7f4369d4a2f43befde7cdb332ed1b75b1cd,0
+regional_procedure,경기도 / 용인시 / 수지구|성형외과|피부/레이저,42d6b1856e758514,ready,3,543b275b3cfd4892963cccec90f3b7902ba1c2c676f4b8bb98b0b083c5c24934,0
+regional_procedure,경상북도 / 김천시|전체|코,5d509457f761b15c,ready,5,c4e7c3bdb7f9cd90d081d2d6762b9683d50fee42544fc0dbc80e283fbaa78235,0
+regional_procedure,전남광주통합특별시|성형외과|가슴,d4a8068b12b2468a,ready,8,41cee16012d46da9ce449ee93b32579271a87fdbd15d5543154d92b3e3eca3d6,0
+regional_procedure,서울특별시 / 서대문구|성형외과|피부/레이저,a90ab429144c02ab,ready,19,9be33155e4192148305d0251eb5673b56c02c82d09a06242939d36976f78ab2f,0
+regional_procedure,전북특별자치도 / 전주시|피부과|피부/레이저,836469bb5a7728a0,ready,14,6f1c1f1413235a85c18c7e1720997fb47b16b3e9eac050716da64406c94939b8,0
+regional_procedure,경상북도|피부과|피부/레이저,6e51d9fba3e96a9c,ready,119,90ea0b6af1c5e9ca2cc7e025f3637ebe8a1b397f7471a297b8bc88f2857a17bb,0
+regional_procedure,서울특별시 / 강북구|전체|리프팅,5d812b3a03394aab,ready,56,51c2b89f95d2addc78dac0668f741216b0c49a6c445ba23889239c4e02ccbf23,0
+regional_procedure,경기도 / 파주시|전체|필러/보톡스,7d247dfd421abbf1,ready,115,ec23693c2e9b0a83243d99fd6bf1f305d78a7f10a0a3c1dfbc3ae6b36ce7940d,0
+regional_procedure,서울특별시|피부과|지방,c54e8a5d193ffb1b,ready,161,073276b2f997ae19d579d99987b353b1d9e407c065521f6260f5626ec0db93e4,0

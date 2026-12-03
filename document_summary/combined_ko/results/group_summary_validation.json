@@ -1,0 +1,77 @@
+{
+  "event": {
+    "monthly_event_reviews": 2225,
+    "no_reviews": 127,
+    "rows": 188,
+    "inputs_without_complete_sentiment": 0,
+    "ok": 61,
+    "verified_model_sentence_refs": {
+      "textrank": 145,
+      "textrank_mmr": 145,
+      "kobart": 118
+    },
+    "summary_csv_sha256": "4d5061a6d5e25283aa3ce062870f3bf66c281759f19343827c3c8acea3c7c10b",
+    "group_manifest_sha256": "4f9cd26e8ec591d6ebf42cded2b1740be80f5ab1cb87409201ddc4c614d4a2e6",
+    "group_model_input_protocol": "identical-candidate-sentences-aspect-windows-v2"
+  },
+  "region": {
+    "ok": 570,
+    "rows": 570,
+    "inputs_without_complete_sentiment": 0,
+    "verified_model_sentence_refs": {
+      "textrank": 1695,
+      "textrank_mmr": 1695,
+      "kobart": 1693
+    },
+    "summary_csv_sha256": "df7961503499b4c881e0d68bcb5a32f8ef0b77039f227ab2137071f7185291ae",
+    "group_manifest_sha256": "14a8e278201a92d5a9da6990493f048f571e92b22893b56682618bed5b150017",
+    "group_model_input_protocol": "identical-candidate-sentences-aspect-windows-v2"
+  },
+  "negative": {
+    "no_eligible_evidence": 41,
+    "rows": 570,
+    "inputs_without_complete_sentiment": 0,
+    "ok": 408,
+    "no_reviews": 118,
+    "generation_failure": 3,
+    "verified_model_sentence_refs": {
+      "textrank": 1090,
+      "textrank_mmr": 1090,
+      "kobart": 1048
+    },
+    "summary_csv_sha256": "3f083e8eda91b2f5c54ee6f874994c45a67b014840ed867d58adffd4e9f00639",
+    "group_manifest_sha256": "12eff3c68ae45dcf76aff175bbb13977320e6b71a1838d95bbe05d00e3843c54",
+    "group_model_input_protocol": "identical-candidate-sentences-aspect-windows-v2"
+  },
+  "regional_procedure": {
+    "ok": 329,
+    "rows": 570,
+    "inputs_without_complete_sentiment": 0,
+    "no_eligible_evidence": 175,
+    "no_reviews": 61,
+    "generation_failure": 5,
+    "verified_model_sentence_refs": {
+      "textrank": 802,
+      "textrank_mmr": 802,
+      "kobart": 738
+    },
+    "summary_csv_sha256": "7f49e48fc659689f1ae30055f2edbda81e74df45a24cbddfa08b86452ab02025",
+    "group_manifest_sha256": "045455d6166c6db84dd956e8581bfa3ed4b468764fe1b95f04a02534b10af0ca",
+    "group_model_input_protocol": "identical-candidate-sentences-aspect-windows-v2"
+  },
+  "hospital_procedure": {
+    "ok": 1952,
+    "rows": 3273,
+    "inputs_without_complete_sentiment": 0,
+    "no_eligible_evidence": 1280,
+    "generation_failure": 41,
+    "verified_model_sentence_refs": {
+      "textrank": 2981,
+      "textrank_mmr": 2981,
+      "kobart": 2664
+    },
+    "summary_csv_sha256": "586ff7d47399ab3ce3590053a0da309b8e135db125730f5ac6884f8ff3d53b9f",
+    "group_manifest_sha256": "e6a6cd3515918cfe0a149710452f1e7922115cdf0cbc292d823919ba75dd55e7",
+    "group_model_input_protocol": "identical-candidate-sentences-aspect-windows-v2"
+  }
+}

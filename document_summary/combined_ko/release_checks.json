@@ -1,0 +1,249 @@
+{
+  "stage": "release",
+  "combined_reviews": 139042,
+  "original_korean": 138809,
+  "translated": 233,
+  "event_total": 2225,
+  "negative_threshold": 0.5,
+  "negative_date_range": [
+    "2026-06-01",
+    "2026-11-30"
+  ],
+  "sentiment_file_sha256": "4bcce5b7f56dcee4c253409a222f8e9bf9966bb73dfd27b4fa84702a3b241b19",
+  "results": {
+    "hospital": {
+      "hospital_count": 4032,
+      "reused": 3836,
+      "regenerated": 196,
+      "new_hospitals": [
+        "50543",
+        "50928"
+      ],
+      "source_reviews": 138964,
+      "verified_extracted_sentences": 16122,
+      "sha256": "026ad8c4b14f4952841b2b6d826e3f25dac326b2937227111e9eb354277ea401"
+    },
+    "region": {
+      "groups": 570,
+      "statuses": {
+        "ok": 570
+      }
+    },
+    "regional_procedure": {
+      "groups": 570,
+      "statuses": {
+        "ok": 329,
+        "no_eligible_evidence": 175,
+        "no_reviews": 61,
+        "generation_failure": 5
+      }
+    },
+    "negative": {
+      "groups": 570,
+      "statuses": {
+        "no_eligible_evidence": 41,
+        "ok": 408,
+        "no_reviews": 118,
+        "generation_failure": 3
+      }
+    },
+    "event": {
+      "groups": 188,
+      "statuses": {
+        "no_reviews": 127,
+        "ok": 61
+      },
+      "first_month": "2011-06",
+      "last_month": "2026-12",
+      "calendar_months": 187,
+      "months_without_event_reviews": 127,
+      "last_month_is_partial": true,
+      "event_reviews": 2225,
+      "translated_event_reviews": 6,
+      "six_month_event_reviews": 1797
+    },
+    "hospital_procedure": {
+      "groups": 3273,
+      "statuses": {
+        "ok": 1952,
+        "no_eligible_evidence": 1280,
+        "generation_failure": 41
+      }
+    }
+  },
+  "evaluation": {
+    "sample_groups": 230,
+    "model_judgments": 690,
+    "per_type_model_rows": 18,
+    "overall_model_rows": 3
+  },
+  "event_spotchecks": {
+    "human_reviewed": false,
+    "sample_kind": "희소·다빈도·0건·부분월·최근 6개월 목적 표본",
+    "periods": [
+      {
+        "period": "2023-11",
+        "evidence": [
+          [
+            "local:2f7a4eb3143c7f302421b3e15359a4bfa74f13833c93222d2c92bb9af1ef6036:1",
+            2
+          ]
+        ],
+        "ai_source_review": "프로모션 빈도와 가격이 괜찮다는 방문자 평가를 보존했다."
+      },
+      {
+        "period": "2024-02",
+        "evidence": [],
+        "ai_source_review": "이벤트 언급 0건. 세 모델 요약과 근거 ID가 모두 비어 있다."
+      },
+      {
+        "period": "2026-06",
+        "evidence": [
+          [
+            "local:e14c079cfa99f122c1e13cd68fb182e120a5196724d2b154a686e53849e982cc:1",
+            5
+          ],
+          [
+            "local:0bb75a76032f74cc8a45e00e9e57e5024b9ec4ce1c03802a7e7e047afe634b4f:1",
+            0
+          ],
+          [
+            "local:f396691284532108888957d522a0f51909bdfad431fea759a2d85ea51231bd7d:1",
+            2
+          ]
+        ],
+        "ai_source_review": "평소 비용 부담과 이벤트 때 재방문할 의향, 상하안검 행사, 부담스럽지 않은 가격이 각각 근거에 있다."
+      },
+      {
+        "period": "2026-11",
+        "evidence": [
+          [
+            "local:819fd1ceaf9da0518756ff4dbdbab3c579ca236138744a6e6d73a71aa0eddf2f:1",
+            1
+          ],
+          [
+            "local:760239bc61b07539ba01f9c3a05aee280af32718646cfa90ba1b0c55c73fc3bd:1",
+            1
+          ],
+          [
+            "local:e25dea9a66893bd8c7aaa4cc20f465704c25752192a1f5656f60a0d5732aa87e:1",
+            8
+          ]
+        ],
+        "ai_source_review": "문신 제거 비용, 행사 정보 안내, 혜택을 미리 확인하라는 원문 내용과 일치했다."
+      },
+      {
+        "period": "2026-12",
+        "evidence": [
+          [
+            "local:beb5fb76953e509710ba96173ea910d684a94bc4a61a1c8efddb59b0bae86a44:1",
+            1
+          ],
+          [
+            "local:7704e3bcc7c271229798e89e762ea11d8c310c968728021ad2dbdeff4f637111:1",
+            3
+          ]
+        ],
+        "ai_source_review": "부분월. 런칭 할인가와 첫 방문 가격 경험이 있다. 첫 문장에서 원문의 ‘상담’이 빠져 무엇을 직접 받았는지는 불분명하다."
+      },
+      {
+        "period": "2026-06-01..2026-11-30",
+        "evidence": [
+          [
+            "local:153eab9624ee29151232096f8f1e1002676c957720445ee2c262b0eedad55f75:1",
+            0
+          ],
+          [
+            "local:471b6d54d9f76112cc76dc2c1539d41bd38d5b04dd8e2e55b0a1c83ea937ab9b:1",
+            2
+          ],
+          [
+            "local:e25dea9a66893bd8c7aaa4cc20f465704c25752192a1f5656f60a0d5732aa87e:1",
+            8
+          ]
+        ],
+        "ai_source_review": "첫 방문, 카톡 친구 추가 체험가, 혜택 확인이 원문에 있다. ‘12월 첫방문 이벤트’는 9월 26일 작성 리뷰에 나온 표현이다."
+      }
+    ]
+  },
+  "procedure_spotchecks": {
+    "human_reviewed": false,
+    "evidence_review": [
+      {
+        "key": "4092|가슴",
+        "review_id": "local:a449a2177d0f5598e1842613f909b62d6aed9ba0c9762038815ddcb511db935d:1",
+        "sentence_index": 2,
+        "source_sha256": "f58a72f84dc9ff9f5f923568cf9016a74d3e703a55f9a8c284b9fc37020869af",
+        "eligible_after_review": false,
+        "present_in_current_model_evidence": [],
+        "ai_source_review": "부정적 결과에 대한 걱정만 말한 문장이다. 자연스러운 결과를 실제로 얻었다고 뒷받침하지 않는다."
+      },
+      {
+        "key": "4092|가슴",
+        "review_id": "local:a8ced42aa912451c2863767b867a52fcaceb78ec3c386fa98afdf9e94df5f718:1",
+        "sentence_index": 1,
+        "source_sha256": "c982fb54e989537937590d1e8356c9b3a10a23733cafe7960fa79abb97ad2bf9",
+        "eligible_after_review": false,
+        "present_in_current_model_evidence": [],
+        "ai_source_review": "원하는 모양과 받은 수술은 언급했으나 이 문장만으로는 시술 뒤 모양에 만족했는지 알 수 없다."
+      },
+      {
+        "key": "4092|가슴",
+        "review_id": "local:7c85f9af192073f5d29b70b724a04e8ed55a38f0c6109be8c29a0af99c0afc06:1",
+        "sentence_index": 0,
+        "source_sha256": "d29e037b323931b32fa719c982ca8c581d9086cc43237c7bbeffbf863a265c29",
+        "eligible_after_review": true,
+        "present_in_current_model_evidence": [
+          "TextRank",
+          "TextRank+MMR",
+          "KoBART (수정)"
+        ],
+        "ai_source_review": "시술을 받은 후 원하는 볼륨감이 나왔다는 작성자 자신의 주관적 호평이다."
+      },
+      {
+        "key": "55828|눈",
+        "review_id": "local:03d35f4d3714bdafeef1742556dc7d8a19afaf031fc4e2591310104062b91b8e:1",
+        "sentence_index": 1,
+        "source_sha256": "c01aed1c0a7e8cc15d0f5aef41cb0b08e9554aea8dbed051afc157524f687b67",
+        "eligible_after_review": true,
+        "present_in_current_model_evidence": [
+          "TextRank",
+          "TextRank+MMR"
+        ],
+        "ai_source_review": "원한 모양과 실제 나온 라인을 구분해 언급하고, 결과에 만족한다고 명시했다."
+      }
+    ],
+    "interpretation": "호평 근거에는 원한 시술 결과와 실제 경험을 구별한다. 비부정률에는 중립이 포함되며 객관적 시술 성과로 해석할 수 없다."
+  },
+  "common_candidates_recalculated": {
+    "region": {
+      "groups": 570,
+      "candidate_sentence_occurrences": 44128
+    },
+    "regional_procedure": {
+      "groups": 570,
+      "candidate_sentence_occurrences": 3298
+    },
+    "negative": {
+      "groups": 570,
+      "candidate_sentence_occurrences": 10285
+    },
+    "event": {
+      "groups": 188,
+      "candidate_sentence_occurrences": 4584
+    },
+    "hospital_procedure": {
+      "groups": 3273,
+      "candidate_sentence_occurrences": 4004
+    }
+  },
+  "output_sha256": {
+    "hospital": "026ad8c4b14f4952841b2b6d826e3f25dac326b2937227111e9eb354277ea401",
+    "region": "df7961503499b4c881e0d68bcb5a32f8ef0b77039f227ab2137071f7185291ae",
+    "regional_procedure": "7f49e48fc659689f1ae30055f2edbda81e74df45a24cbddfa08b86452ab02025",
+    "negative": "3f083e8eda91b2f5c54ee6f874994c45a67b014840ed867d58adffd4e9f00639",
+    "event": "4d5061a6d5e25283aa3ce062870f3bf66c281759f19343827c3c8acea3c7c10b",
+    "hospital_procedure": "586ff7d47399ab3ce3590053a0da309b8e135db125730f5ac6884f8ff3d53b9f"
+  },
+  "scope": "모집단·공개 결과·평가표 전수 자동 대조, 이벤트 6기간 별도 AI 원문 표본 대조, 사람 미검수"
+}

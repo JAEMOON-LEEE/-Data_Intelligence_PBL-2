@@ -1,0 +1,16 @@
+/combined_reviews.csv
+/translation_marker_audit.csv
+/checkpoints/
+/manifests/
+/evaluation/source_packets/
+/evaluation/drafts/
+/evaluation/source_only_drafts/
+/evaluation/separate_reviews/
+/evaluation/validated/
+/evaluation/error_audits/
+/evaluation/map_notes/
+/evaluation/progress/
+/evaluation/hospital_14087_blind.json
+/evaluation/hospital_14087_audit.json
+*.new
+*.pending

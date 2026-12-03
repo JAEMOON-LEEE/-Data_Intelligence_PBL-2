@@ -1,0 +1,42 @@
+{
+  "region": {
+    "groups": 60,
+    "judgments": 180,
+    "full_eligible_source_groups": 33,
+    "sampled_eligible_source_groups": 27,
+    "uncertain_judgments": 3,
+    "empty_predictions": 0
+  },
+  "regional_procedure": {
+    "groups": 30,
+    "judgments": 90,
+    "full_eligible_source_groups": 29,
+    "sampled_eligible_source_groups": 1,
+    "uncertain_judgments": 0,
+    "empty_predictions": 1
+  },
+  "negative": {
+    "groups": 30,
+    "judgments": 90,
+    "full_eligible_source_groups": 29,
+    "sampled_eligible_source_groups": 1,
+    "uncertain_judgments": 0,
+    "empty_predictions": 22
+  },
+  "event": {
+    "groups": 30,
+    "judgments": 90,
+    "full_eligible_source_groups": 28,
+    "sampled_eligible_source_groups": 2,
+    "uncertain_judgments": 0,
+    "empty_predictions": 0
+  },
+  "hospital_procedure": {
+    "groups": 30,
+    "judgments": 90,
+    "full_eligible_source_groups": 30,
+    "sampled_eligible_source_groups": 0,
+    "uncertain_judgments": 0,
+    "empty_predictions": 0
+  }
+}

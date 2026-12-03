@@ -1,0 +1,35 @@
+{
+  "event": {
+    "groups": 188,
+    "no_reviews": 127,
+    "ready": 61
+  },
+  "hospital_procedure": {
+    "groups": 3273,
+    "ready": 1993,
+    "no_evidence": 1280
+  },
+  "negative": {
+    "groups": 570,
+    "ready": 452,
+    "no_reviews": 118
+  },
+  "region": {
+    "groups": 570,
+    "ready": 570
+  },
+  "regional_procedure": {
+    "groups": 570,
+    "ready": 334,
+    "no_evidence": 175,
+    "no_reviews": 61
+  },
+  "combined_count": 139042,
+  "combined_events": 2225,
+  "sentiment_korean_count": 138809,
+  "negative_source_period": [
+    "2026-06-01",
+    "2026-11-30"
+  ],
+  "event_6m": 1797
+}
