@@ -218,7 +218,9 @@ pd.DataFrame({"procedure": pr.PROCEDURES, "distinct_neg_keywords": pnk.reindex(p
               "pos_keywords": ppos.reindex(pr.PROCEDURES).fillna("").values}).to_parquet(PROC / "proc_keywords.parquet", index=False)
 json.dump({"department": "성형외과", "n_reviews": len(ps), "n_tagged": len(tagged), "tagged_rate": len(tagged) / len(ps),
            "neg_rate_tagged": float(tagged.pred_neg.mean()),
-           "share_nat": (long.groupby("procedure").review_id.size() / len(tagged)).to_dict()},
+           "spec_basis": "positive", "n_tagged_pos": int((tagged.pred_neg == 0).sum()),
+           "share_nat": (lpos.groupby("procedure").review_id.size() / int((tagged.pred_neg == 0).sum())).to_dict(),
+           "share_nat_all": (long.groupby("procedure").review_id.size() / len(tagged)).to_dict()},
           open(PROC / "proc_info.json", "w", encoding="utf-8"), ensure_ascii=False)
 print("procedures(성형외과): tagged", len(tagged), f"/ {len(ps):,} ({len(tagged) / len(ps):.1%})")
 
