@@ -1,70 +1,71 @@
-"""Build Korean trend annotations from annotation_points.csv and annotation_reviews.csv.
+"""Build Korean trend annotations from the dashboard's TextRank+MMR evidence.
 
-Run with --points and --reviews. The output defaults to
-results/summary_trend_annotations.csv next to this script.
+Run with --points and --reviews in the project's Korean preprocessing environment.
+Use --inspect to review the selected source sentences locally.
 """
 
 import argparse
 import csv
-import re
+import json
+import sys
 from collections import defaultdict
 from datetime import date
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
+
+from group_models import (
+    ISSUE_RX,
+    REPLY_RX,
+    BalancedPool,
+    Span,
+    canonical,
+    extract_group,
+    normalized,
+    topic_labels,
+)
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+PREPROCESSING = ROOT / "collection_preprocessing"
+sys.path.insert(0, str(PREPROCESSING if PREPROCESSING.is_dir() else ROOT))
+import preprocess_ko as prep
 
 
 KEY_FIELDS = ("진료과", "구분", "년월")
 METRIC_FIELDS = ("부정률", "월리뷰수")
 POINT_FIELDS = (*KEY_FIELDS, *METRIC_FIELDS, "대상", "대상건수")
-REVIEW_FIELDS = (*KEY_FIELDS, *METRIC_FIELDS, "감성", "review_id", "리뷰본문")
-OUTPUT_FIELDS = (*POINT_FIELDS, "요약리뷰수", "주석", "근거")
+REVIEW_FIELDS = (*KEY_FIELDS, *METRIC_FIELDS, "감성", "review_id", "병원", "리뷰본문")
+OUTPUT_FIELDS = (*POINT_FIELDS, "요약리뷰수", "주석", "근거", "요약방식")
 TARGET_SENTIMENT = {"최고": "부정", "최저": "긍정"}
-UNCIVIL = r"불친절|싸가지.{0,6}없|퉁명|막말|반말|무성의|성의.{0,4}없|고압적|무시|짜증|거만"
-LANGUAGE_SUPPORT = re.compile(
-    r"통역|일본어.{0,12}(?:지원|대응|상담|안내|가능|응대|번역|구사)|"
-    r"(?:지원|대응|상담|안내|가능|응대|번역|구사).{0,12}일본어"
-)
+EXPECTED_POINTS = {
+    (department, kind)
+    for department in ("성형외과", "피부과")
+    for kind in TARGET_SENTIMENT
+}
 
-
-def nearby(first, second, distance):
-    gap = rf"[^.!?。！？\n]{{0,{distance}}}"
-    return re.compile(rf"(?:{first}){gap}(?:{second})|(?:{second}){gap}(?:{first})")
-
-
-RULES = {
-    ("성형외과", "최고"): (
-        "간호사·데스크 등 직원 응대가 불친절했다는 불만이 반복됨",
-        (("직원 응대 불만", nearby(r"간호사|간호조무사|데스크|카운터|접수|직원", UNCIVIL, 24)),),
+# Bind the reviewed chart copy to the actual source sentences used to write it.
+CAPTIONS = {
+    ("성형외과", "최고", "2025-05"): (
+        "da7a83ca223bb9f706b620688f3d9a7d8380c022c75bb8eebd98b4b6685406cd",
+        "필요 이상으로 수술을 권한다는 불만이 일부 후기에서 나옴",
+        "과잉진료라고 느낀 상담과 불필요하다고 느낀 수술 권유",
     ),
-    ("성형외과", "최저"): (
-        "일본어 등 통역 지원과 시술·수술 후 회복 경과를 적은 후기",
-        (
-            ("통역·일본어 지원", LANGUAGE_SUPPORT),
-            ("시술·수술 후 경과", nearby(
-                r"(?:시술|수술)(?:한|하고|받은)?\s*(?:후|지)|회복|붓기|부기|멍",
-                r"[0-9]+\s*(?:일|주|개월)|[한두세]\s*달|지났|줄[었어]|빠[졌지]|가라앉|"
-                r"괜찮아졌|자연스러워졌|안정됐",
-                24,
-            )),
-        ),
+    ("성형외과", "최저", "2026-11"): (
+        "4d431471d4b6ff9b4f29b179b31dbcf8e893279a0777f2f747ca361030094b61",
+        "수술 전 친절한 상담과 자세한 설명이 결정에 도움 됐다는 후기",
+        "수술 효과를 자세히 들은 경험과 재상담 후 수술을 결정한 경험",
     ),
-    ("피부과", "최고"): (
-        "의사 응대 불만과 진료·시술 설명 부족이 반복적으로 언급됨",
-        (
-            ("의사 응대 불만", nearby(r"의사|원장(?:님)?|담당\s*선생님", UNCIVIL, 24)),
-            ("설명 부족", re.compile(
-                r"설명\s*(?:은|도|이|을|조차|하나도)?\s*(?:부족|없|없이|"
-                r"안\s*(?:해|하)|제대로\s*안|거의\s*없|별로\s*없)"
-            )),
-        ),
+    ("피부과", "최고", "2025-06"): (
+        "b3ece3ad579bd5b907d211aa3cd21e3dc1b24f2c9aa0f9008b5decb1e17191cb",
+        "불친절한 응대와 시술 설명·주의사항 안내가 부족했다는 불만",
+        "응대가 불친절했다는 경험과 시술 설명·주의사항 안내가 부족했다는 경험",
     ),
-    ("피부과", "최저"): (
-        "이벤트·할인과 일본어 등 통역 지원을 언급한 후기",
-        (
-            ("이벤트·할인", re.compile(r"이벤트|할인|특가|프로모션|블프|블랙\s*프라이데이")),
-            ("통역·일본어 지원", LANGUAGE_SUPPORT),
-        ),
+    ("피부과", "최저", "2026-11"): (
+        "a879c5c47e836c8efbe60700f067a33e44062b65da6baecb61b78107a4e6bc80",
+        "친절한 상담과 피부 상태를 살핀 뒤 치료 방향을 안내한 점에 호평",
+        "친절한 상담·안내와 피부 상태를 확인한 뒤 치료 방향을 제안한 경험",
     ),
 }
 
@@ -92,7 +93,7 @@ def read_points(path):
     for point in read_rows(path, POINT_FIELDS):
         key = point_key(point)
         rule_key = key[:2]
-        if rule_key not in RULES or rule_key in rule_keys:
+        if rule_key not in EXPECTED_POINTS or rule_key in rule_keys:
             raise ValueError(f"지원하지 않거나 중복된 지점입니다: {key}")
         month = date.fromisoformat(f"{key[2]}-01")
         if month.isoformat()[:7] != key[2]:
@@ -114,8 +115,8 @@ def read_points(path):
         rule_keys.add(rule_key)
         points[key] = point
 
-    if rule_keys != set(RULES):
-        raise ValueError(f"요약 지점이 누락됐습니다: {sorted(set(RULES) - rule_keys)}")
+    if rule_keys != EXPECTED_POINTS:
+        raise ValueError(f"요약 지점이 누락됐습니다: {sorted(EXPECTED_POINTS - rule_keys)}")
     return points
 
 
@@ -136,35 +137,83 @@ def read_reviews(path, points):
         if review_id in seen_ids:
             raise ValueError(f"중복 리뷰 ID가 있습니다: {key}")
         seen_ids.add(review_id)
-        normalized = "\n".join(" ".join(line.split()) for line in review["리뷰본문"].splitlines())
-        groups[key].append(normalized)
+        groups[key].append(review)
     return groups
 
 
-def summarize(points, groups):
+def select_evidence(kiwi, key, reviews):
+    hospital_pattern = prep.hospital_name_pattern(review["병원"] for review in reviews)
+    reviews = sorted(reviews, key=lambda review: review["review_id"])
+    sources = dict.fromkeys(
+        review["리뷰본문"] for review in reviews if not REPLY_RX.search(review["리뷰본문"])
+    )
+    encoded = {
+        body: prep.encode_sentences(body, sentences)
+        for body, sentences in prep.analyze_reviews(kiwi, sources, hospital_pattern)
+        if sentences
+    }
+    spans = []
+    for review in reviews:
+        body = review["리뷰본문"]
+        if body not in encoded:
+            continue
+        sentences, bags = encoded[body]
+        for index, (sentence, bag) in enumerate(zip(sentences, bags, strict=True)):
+            text = normalized(body[sentence["start"]:sentence["end"]])
+            issue = bool(ISSUE_RX.search(text))
+            if bag and canonical(text) and (key[1] != "최고" or issue):
+                spans.append(Span(review["review_id"], review["병원"], index, text,
+                                  tuple(bag), topic_labels(text), issue))
+
+    if not spans:
+        raise ValueError(f"추출할 근거 문장이 없습니다: {key}")
+    if len(spans) > 96:
+        pool = BalancedPool()
+        for span in spans:
+            pool.add(span)
+        spans = pool.select()
+    _, indices, _ = extract_group(spans, limit=2)
+    return [spans[index] for index in indices]
+
+
+def evidence_key(key, evidence):
+    parts = [key, [[span.rid, span.idx, span.text] for span in evidence]]
+    return sha256(json.dumps(parts, ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
+def summarize(points, groups, inspect=False):
+    kiwi = prep.make_kiwi(workers=1)
     rows = []
     for key, point in points.items():
-        texts = groups[key]
+        reviews = groups[key]
         target_count = int(point["대상건수"])
-        sample_size = len(texts)
+        sample_size = len(reviews)
         if not 0 < sample_size <= target_count:
             raise ValueError(f"요약할 리뷰 수가 대상 건수와 맞지 않습니다: {key}")
 
-        annotation, themes = RULES[key[:2]]
-        evidence = []
-        for label, pattern in themes:
-            matches = [body for body in texts if pattern.search(body)]
-            if len(set(matches)) < 2:
-                raise ValueError(f"서로 다른 리뷰 두 건에서 확인할 수 없는 주제입니다: {key}, {label}")
-            evidence.append(f"{label} {len(matches)}건")
+        evidence = select_evidence(kiwi, key, reviews)
+        signature = evidence_key(key, evidence)
+        if inspect:
+            print(json.dumps({
+                "지점": key,
+                "요약리뷰수": sample_size,
+                "근거_해시": signature,
+                "근거": [{"review_id": span.rid, "문장순번": span.idx, "문장": span.text}
+                         for span in evidence],
+            }, ensure_ascii=False))
+            continue
+        reviewed = CAPTIONS.get(key)
+        if reviewed is None or signature != reviewed[0]:
+            raise ValueError(f"선택 근거가 달라졌습니다. --inspect로 주석을 검토하세요: {key}")
 
+        _, annotation, evidence_text = reviewed
         sample_label = " 표본" if sample_size < target_count else ""
-        evidence_text = ", ".join(evidence)
         rows.append({
             **point,
             "요약리뷰수": sample_size,
             "주석": annotation,
-            "근거": f"{point['대상']}{sample_label} {sample_size}건 중 {evidence_text} (표현 일치 기준)",
+            "근거": f"{point['대상']}{sample_label} {sample_size}건에서 추출한 근거: {evidence_text}",
+            "요약방식": "TextRank+MMR 근거 추출 및 주석 편집",
         })
     return rows
 
@@ -184,16 +233,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--points", type=Path, required=True)
     parser.add_argument("--reviews", type=Path, required=True)
-    parser.add_argument("--output", type=Path, default=Path(__file__).resolve().parent
-                        / "results" / "summary_trend_annotations.csv")
+    parser.add_argument("--output", type=Path, default=HERE / "results" / "summary_trend_annotations.csv")
+    parser.add_argument("--inspect", action="store_true", help="검토용 근거를 JSON 줄로 출력합니다.")
     args = parser.parse_args()
 
     try:
-        if args.output.resolve() in (args.points.resolve(), args.reviews.resolve()):
+        if not args.inspect and args.output.resolve() in (args.points.resolve(), args.reviews.resolve()):
             raise ValueError("출력 경로는 입력 CSV 경로와 달라야 합니다.")
         points = read_points(args.points)
         groups = read_reviews(args.reviews, points)
-        rows = summarize(points, groups)
+        rows = summarize(points, groups, inspect=args.inspect)
+        if args.inspect:
+            return
         write_rows(args.output, rows)
     except (OSError, ValueError, InvalidOperation, csv.Error) as error:
         parser.exit(1, f"{error}\n")
