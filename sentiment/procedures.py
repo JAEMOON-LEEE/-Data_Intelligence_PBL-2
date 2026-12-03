@@ -78,6 +78,40 @@ def specialization(long: pd.DataFrame, tagged: pd.DataFrame, keys: list) -> pd.D
     return g
 
 
+MIN_SHARE = 0.02  # 진료과 안에서 전국 언급 비중이 이보다 작은 시술은 특화도·순위에서 뺀다 (몇 건만으로 배수가 폭발)
+
+
+def eligible_procedures(share_nat: dict) -> list:
+    return [p for p in PROCEDURES if share_nat.get(p, 0) >= MIN_SHARE]
+
+
+def wilson_lower(pos, n, z=1.96):
+    """긍정 비율의 95% 신뢰구간 하한. 비율이 높고 표본이 클수록 커져, 리뷰 몇 건뿐인 100% 를 1위로 올리지 않는다."""
+    n = np.asarray(n, dtype=float)
+    p = np.divide(pos, n, out=np.zeros_like(n), where=n > 0)
+    den = 1 + z * z / n
+    centre = p + z * z / (2 * n)
+    margin = z * np.sqrt(p * (1 - p) / n + z * z / (4 * n * n))
+    return np.where(n > 0, (centre - margin) / den, 0.0)
+
+
+def hospital_ranking(long: pd.DataFrame, min_n: int = 10) -> pd.DataFrame:
+    """병원 × 시술 만족도 순위. 그 시술을 언급한 리뷰가 min_n 건 이상인 병원만, 긍정률 Wilson 하한으로 순위를 매긴다."""
+    g = long.groupby(["hospital_id", "procedure"], observed=True).agg(
+        hospital_name=("hospital_name", "first"), sido_code=("sido_code", "first"), sido=("sido", "first"),
+        sgg_code=("sgg_code", "first"), sgg=("sgg", "first"),
+        n=("review_id", "size"), n_neg=("pred_neg", "sum")).reset_index()
+    g = g[g.n >= min_n].copy()
+    g["n_pos"] = g.n - g.n_neg
+    g["pos_rate"] = g.n_pos / g.n
+    g["neg_rate"] = g.n_neg / g.n
+    g["score"] = wilson_lower(g.n_pos.values, g.n.values)
+    g["rank_nat"] = g.groupby("procedure").score.rank(ascending=False, method="first").astype(int)
+    g["rank_sido"] = g.groupby(["procedure", "sido_code"]).score.rank(ascending=False, method="first").astype(int)
+    g["rank_sgg"] = g.groupby(["procedure", "sgg_code"]).score.rank(ascending=False, method="first").astype(int)
+    return g.sort_values(["procedure", "rank_nat"]).reset_index(drop=True)
+
+
 def top_procedure(spec_df: pd.DataFrame, keys: list, procedures=None) -> pd.DataFrame:
     d = spec_df if procedures is None else spec_df[spec_df.procedure.isin(procedures)]
     return d.loc[d.groupby(keys, observed=True).spec.idxmax()].reset_index(drop=True)

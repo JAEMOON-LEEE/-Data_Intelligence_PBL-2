@@ -1,1 +1,1 @@
-{"model": "koelectra", "threshold": 0.5, "n_reviews": 138809, "excluded_reaction_only": 449, "neg_words": 2545}
+{"model": "koelectra", "threshold": 0.5, "n_reviews": 139042, "excluded_reaction_only": 449, "neg_words": 2545}
