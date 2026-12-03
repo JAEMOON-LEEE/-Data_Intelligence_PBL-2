@@ -12,6 +12,13 @@
 | [extract.py](extract.py), [generate.py](generate.py) | TextRank·TextRank+MMR 및 수정 생성 설정 |
 | [score.py](score.py), [revalidate.py](revalidate.py), [finalize.py](finalize.py) | ROUGE 계산, v2 참조 및 검증 기록 대조, CSV 입출력 |
 
+## 최종 선정
+
+- **한국어 — 수정 KoBART.** 한국어 요약은 구체적 불만 보존과 반복 감소를 우선했다. 평가 50곳에서 TextRank+MMR과 비교해 불만을 전혀 담지 못한 병원은 34곳 중 26곳에서 18곳으로, 반복은 12곳에서 4곳으로 줄었다. ROUGE-Lsum은 0.2207에서 0.2294로 높았다. 근거·의미 오류는 2곳에서 확인됐고, 핵심 경험 누락은 48곳이었다. 최종 결과 열은 `review_kobart_summary`다. [한국어 요약](results/summary_ko.csv)
+- **영어 — 수정 BART.** 평가 24곳에서 근거·의미 오류가 0곳이고 핵심 경험 누락이 7곳으로 가장 적었다. ROUGE-Lsum은 0.1876이다. 최종 결과 열은 `amazon_bart_summary`다. [영어 요약](results/summary_en.csv)
+
+최종 모델 표시는 성능을 확인한 뒤 정한 활용 기준을 반영한다. 성능표의 `final_selected=1`은 최종 선정 모델을 뜻한다. `fidelity_first_rank`는 근거·의미 오류 수, 핵심 경험 누락 수, ROUGE-Lsum 순으로 계산한 비교 순위다. [모델별 성능표](results/evaluation_by_model.csv)
+
 ## 모델 체크포인트
 
 - 한국어는 [dnrso/koBART_Sum_Review_finetuning](https://huggingface.co/dnrso/koBART_Sum_Review_finetuning)의 리비전 **9e4d718867a56d1b7fbe2d7d441a343b4e06ae72**.
@@ -41,4 +48,4 @@ python summary.py summarize en --input /path/to/preprocessed_en.csv --output run
 
 한국어는 `text_kind=ko_text`의 `review_text`, `morphs_by_sentence`, `content_tokens_by_sentence`를, 영어는 `text_model`을 사용한다. 병원마다 리뷰가 2건 이상이어야 하며, `review_id` 순으로 정렬한다. 특정 병원 1곳은 `--hospital-id`, 빠른 시험 실행은 `--limit`으로 지정한다. 새 요약과 새 평가표는 지정한 결과 경로에 저장된다.
 
-평가표의 선택 순위는 사실·의미 반전 오류 수, 핵심 경험 누락 수, ROUGE-Lsum 순으로 비교한 것이다. 요약·검증 기록에는 리뷰에서 뽑은 문장과 근거 ID가 있으므로 공개 저장소에 반영하기 전 이용 범위를 확인한다.
+요약·검증 기록에는 리뷰에서 뽑은 문장과 근거 ID가 포함된다.

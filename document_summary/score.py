@@ -73,13 +73,15 @@ def aggregate(rows):
         }
     ordered = []
     for lang in LANGUAGES:
+        final_model = GENERATIVE_MODELS[lang]
         rows_for_language = sorted(
             (row for (language, _), row in aggregates.items() if language == lang),
             key=lambda row: (row["factual_or_reversal_hospitals"], row["omission_hospitals"],
                              -row["rougeLsum_f1"], row["model"]),
         )
+        require(any(row["model"] == final_model for row in rows_for_language), f"Missing final model: {lang}")
         for rank, row in enumerate(rows_for_language, 1):
-            ordered.append({**row, "selection_rank": rank})
+            ordered.append({**row, "fidelity_first_rank": rank, "final_selected": int(row["model"] == final_model)})
     return ordered
 
 

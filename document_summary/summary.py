@@ -122,7 +122,8 @@ def main():
             rows, totals = evaluate(references, args.output_dir, check_saved=True)
             print(f"Reproduced {len(rows)} hospital/model scores and {len(totals)} model aggregates")
             for r in totals:
-                print(f"{r['language']}  {r['model']}  ROUGE-Lsum {r['rougeLsum_f1']:.4f}")
+                selected = " [final]" if r["final_selected"] else ""
+                print(f"{r['language']}  {r['model']}{selected}  ROUGE-Lsum {r['rougeLsum_f1']:.4f}")
     elif args.command == "prepare":
         from generate import REVIEW_MODELS, prepare_review_models
 
