@@ -1,0 +1,44 @@
+# DATAWAVE 문서요약
+
+성형외과·피부과 리뷰를 병원별·언어별로 묶어 **TextRank**, **TextRank + MMR**, **리뷰에 미세조정한 KoBART·BART**의 요약을 비교한다. 한국어 4,030곳과 영어 24곳의 병원별 결과를 제공한다. 성능평가에 사용한 병원은 한국어 50곳과 영어 24곳이다.
+
+| 파일 | 내용 |
+|---|---|
+| [reference_validation_v2/reference_summaries_ko.csv](reference_validation_v2/reference_summaries_ko.csv), [영어](reference_validation_v2/reference_summaries_en.csv) | GPT-6.2-Sol Extra High 참조 요약 v2 두 개 |
+| [reference_validation_v2/](reference_validation_v2/) | 언어별 병원 단위 검증 기록, 최초 판정 일치율, 잠긴 참조 파일 해시 |
+| [results/summary_ko.csv](results/summary_ko.csv), [영어](results/summary_en.csv) | 병원별 최신 요약 세 가지와 추출 요약의 근거 리뷰 ID·문장 인덱스 |
+| [results/evaluation_by_model.csv](results/evaluation_by_model.csv), [병원별 상세표](results/evaluation_by_hospital.csv) | ROUGE-1·2·L·Lsum F1과 AI 원문 대조 오류분석 |
+| [summary.py](summary.py) | 참조 검증, 평가 재계산, 모델 준비, 요약 실행 |
+| [extract.py](extract.py), [generate.py](generate.py) | TextRank·TextRank+MMR 및 수정 생성 설정 |
+| [score.py](score.py), [revalidate.py](revalidate.py), [finalize.py](finalize.py) | ROUGE 계산, v2 참조 및 검증 기록 대조, CSV 입출력 |
+
+## 모델 체크포인트
+
+- 한국어는 [dnrso/koBART_Sum_Review_finetuning](https://huggingface.co/dnrso/koBART_Sum_Review_finetuning)의 리비전 **9e4d718867a56d1b7fbe2d7d441a343b4e06ae72**.
+- 영어는 [mabrouk/amazon-review-summarizer-bart](https://huggingface.co/mabrouk/amazon-review-summarizer-bart)의 리비전 **3c299ad0ff9ed17aaff25666a469749f4fea9878**.
+
+PyTorch 가중치는 준비 명령이 Hugging Face에서 내려받고 SHA-256 대조 후 CTranslate2 INT8로 변환한다. 가중치와 변환 설정은 `generate.py`의 `REVIEW_MODELS`, `REVIEW_WEIGHTS`, `FOCUS_SETTINGS`에서 확인할 수 있다. 구체적인 경험이 포함된 리뷰 묶음에서 서로 다른 두 문장을 우선하고, 단순 호평 묶음은 한 문장으로 요약한다.
+
+## 실행
+
+Python 3.13 환경에서 이 폴더로 이동한 뒤 실행한다.
+
+~~~sh
+python -m pip install -r requirements.txt
+python summary.py verify-references
+python summary.py evaluate --output-dir run_outputs/evaluation
+~~~
+
+`verify-references`는 두 참조 요약의 SHA-256과 검증 기록, 병원·리뷰 건수, 판정 일치율을 대조한다. `evaluate`는 동봉한 최종 요약과 고정 참조로 병원·모델별 ROUGE 222건을 다시 계산한다. 한국어는 Kiwi 형태소, 영어는 ROUGE 기본 토큰화와 어간 추출을 적용하며 Lsum은 줄바꿈을 문장 경계로 사용한다. 오류판정은 기존 AI 원문 대조 기록이다. 참조와 오류판정 모두 **사람 미검수** 상태다.
+
+직접 요약하려면 수집 및 전처리가 끝난 로컬 CSV 경로를 지정한다. 처음 실행할 때 모델을 준비하며, `prepare`로 두 모델을 먼저 받을 수도 있다.
+
+~~~sh
+python summary.py prepare both
+python summary.py summarize ko --input /path/to/preprocessed_ko.csv --output run_outputs/summary_ko.csv
+python summary.py summarize en --input /path/to/preprocessed_en.csv --output run_outputs/summary_en.csv
+~~~
+
+한국어는 `text_kind=ko_text`의 `review_text`, `morphs_by_sentence`, `content_tokens_by_sentence`를, 영어는 `text_model`을 사용한다. 병원마다 리뷰가 2건 이상이어야 하며, `review_id` 순으로 정렬한다. 특정 병원 1곳은 `--hospital-id`, 빠른 시험 실행은 `--limit`으로 지정한다. 새 요약과 새 평가표는 지정한 결과 경로에 저장된다.
+
+평가표의 선택 순위는 사실·의미 반전 오류 수, 핵심 경험 누락 수, ROUGE-Lsum 순으로 비교한 것이다. 요약·검증 기록에는 리뷰에서 뽑은 문장과 근거 ID가 있으므로 공개 저장소에 반영하기 전 이용 범위를 확인한다.
