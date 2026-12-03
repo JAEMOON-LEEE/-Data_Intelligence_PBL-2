@@ -38,6 +38,10 @@ python preprocess_emoji.py
 ```
 `preprocess_schema.json`은 원본 리뷰와 한국어 전처리본의 열 구조를 정의합니다. 한국어·영어 전처리에서는 탐지된 개인 식별정보를 가립니다. 검증에 사용한 원본 143,845건에서 한국어 139,258건, 영어 233건, 이모지 전용 581건을 재현했습니다.
 
+## 문서 요약
+
+번역 리뷰를 반영한 한국어 통합 요약 6종의 최종 모델은 **TextRank+MMR**입니다. 대시보드 4개 탭에서는 각 결과 CSV의 `textrank_mmr_summary`를 사용합니다. 탭별 연결 파일과 성능 비교는 [한국어 통합 요약 안내](document_summary/combined_ko/README.md)에 정리되어 있습니다.
+
 ## 감성 분석과 대시보드
 
 감성 분석 코드는 `sentiment/`, 대시보드는 `dashboard/app.py`에 있습니다. KNU 감성사전(규칙 기반), TF-IDF + 로지스틱 회귀, KoELECTRA·KoBERT 미세조정을 같은 test셋에서 비교합니다. 실행 순서와 결과는 `sentiment/README.md`와 `sentiment/sentiment_comparison.ipynb`에 정리되어 있습니다.

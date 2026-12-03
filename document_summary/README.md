@@ -12,7 +12,11 @@
 | [extract.py](extract.py), [generate.py](generate.py) | TextRank·TextRank+MMR 및 수정 생성 설정 |
 | [score.py](score.py), [revalidate.py](revalidate.py), [finalize.py](finalize.py) | ROUGE 계산, v2 참조 및 검증 기록 대조, CSV 입출력 |
 
-## 최종 선정
+## 한국어 통합 요약 최종 선정
+
+번역 리뷰를 반영한 병원 전체, 지역 전체, 지역×대표 시술, 지역별 불만, 이벤트, 병원×시술 요약은 모두 **TextRank+MMR**을 최종 사용한다. 대시보드 표시 열은 `textrank_mmr_summary`다. [통합 결과와 평가](combined_ko/README.md)
+
+## 언어별 병원 요약 실험의 선정 기록
 
 - **한국어 — 수정 KoBART.** 한국어 요약은 구체적 불만 보존과 반복 감소를 우선했다. 평가 50곳에서 TextRank+MMR과 비교해 불만을 전혀 담지 못한 병원은 34곳 중 26곳에서 18곳으로, 반복은 12곳에서 4곳으로 줄었다. ROUGE-Lsum은 0.2207에서 0.2294로 높았다. 근거·의미 오류는 2곳에서 확인됐고, 핵심 경험 누락은 48곳이었다. 최종 결과 열은 `review_kobart_summary`다. [한국어 요약](results/summary_ko.csv)
 - **영어 — 수정 BART.** 평가 24곳에서 근거·의미 오류가 0곳이고 핵심 경험 누락이 7곳으로 가장 적었다. ROUGE-Lsum은 0.1876이다. 최종 결과 열은 `amazon_bart_summary`다. [영어 요약](results/summary_en.csv)
