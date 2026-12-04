@@ -124,7 +124,7 @@ def load(stamp=None):
     T = {}
     for n, f in [("hosp", "summary_hospital"), ("hp", "summary_hospital_procedure"), ("reg", "summary_region"),
                  ("rp", "summary_region_procedure"), ("neg", "summary_region_negative"), ("ev", "summary_event"),
-                 ("evb", "summary_event_benefit")]:
+                 ("evb", "summary_event_benefit"), ("trend", "summary_trend_annotations")]:
         fp = TEAM / "results" / f"{f}.csv"
         if fp.exists():
             t = pd.read_csv(fp, dtype={"hospital_id": str, "key": str, "period": str})
@@ -843,6 +843,31 @@ with tab3:
                 x = ev[ev.event_type == et]
                 fig.add_trace(go.Bar(x=x.month, y=x.n, name=et, marker_color=col,
                                      hovertemplate=f"{et} %{{y:,}}건<extra></extra>"), 2, 1)
+            # 진료과별 부정률 최고·최저 달 주석 (문서요약 팀 summary_trend_annotations.csv)
+            TA = D["team"].get("trend")
+            if series == "진료과" and TA is not None:
+                ys = [v for _, _, x in lines for v in x.neg_rate]
+                top = max(ys) if ys else 0.2
+                x0 = pd.Timestamp(start)
+                x1 = max((x.month.max() for _, _, x in lines if len(x)), default=x0)
+                at = lambda f: x0 + (x1 - x0) * f
+                TA = TA.assign(mx=pd.to_datetime(TA["년월"] + "-01"))
+                TA = TA[TA.mx >= x0]
+                # 최고점 주석은 그래프 위쪽, 최저점 주석은 0% 아래쪽 빈칸에 왼쪽부터 차례로 놓는다
+                for kind, ty, fx in [("최고", top * 1.38, (0.2, 0.68)), ("최저", -top * 0.42, (0.28, 0.72))]:
+                    sub = TA[TA["구분"] == kind].sort_values(["mx", "진료과"])
+                    for (_, r), f in zip(sub.iterrows(), fx):
+                        note = str(r["주석"])
+                        note = "<br>".join(note[i:i + 17] for i in range(0, len(note), 17))
+                        col = DEPT_COLOR.get(r["진료과"], INK)
+                        fig.add_annotation(x=r.mx, y=float(r["부정률"]), ax=at(f), ay=ty, axref="x", ayref="y",
+                                           row=1, col=1, showarrow=True, arrowhead=2, arrowcolor=col, arrowwidth=1.5,
+                                           text=f"<b>{r['진료과']} {kind} {pct(float(r['부정률']))}</b><br>"
+                                                f"{r['년월']} · 리뷰 {int(r['월리뷰수']):,}건<br>{note}",
+                                           align="left", font=dict(size=14, color=INK), bgcolor="rgb(8,30,66)",
+                                           bordercolor=col, borderwidth=1, borderpad=5)
+                fig.update_yaxes(range=[-top * 0.78, top * 1.62], tickvals=[i / 20 for i in range(int(top * 1.62 * 20) + 1)],
+                                 row=1, col=1)
             style(fig, 820, legend=True).update_layout(barmode="stack", hovermode="x unified", margin=dict(t=80),
                                                        legend=dict(y=1.02, yanchor="bottom"))
             fig.update_xaxes(dtick="M12", tickformat="%Y")
@@ -850,6 +875,10 @@ with tab3:
             fig.update_yaxes(tickformat=".0%", title_text="부정 리뷰 비율", row=1, col=1)
             fig.update_yaxes(title_text="받은 혜택 (혜택별)", row=2, col=1)
             st.plotly_chart(fig, width="stretch", config={"displaylogo": False})
+            if series == "진료과" and D["team"].get("trend") is not None:
+                st.markdown('<p class="note">주석 = 진료과별 부정률 최고·최저 달(월 30건 이상) 리뷰에서 문서요약 팀이 뽑은 근거. '
+                            '2026년 하반기는 병원당 최신 40건만 수집돼 대형 병원 비중이 높아, 부정률이 실제보다 낮게 나올 수 있음.</p>',
+                            unsafe_allow_html=True)
             if series == "시술":
                 st.multiselect("시술 (최대 3개)", PROCEDURES, default=["눈", "필러/보톡스", "피부/레이저"], max_selections=3, key="t_procs")
         gauges([(recent["성형외과"][0], 0.2, pct(recent["성형외과"][0]), "성형외과 최근 6개월 부정률"),
