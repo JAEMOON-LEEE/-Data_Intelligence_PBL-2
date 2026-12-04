@@ -100,6 +100,9 @@ div[class*="st-key-hrow_"] button > div, div[class*="st-key-hrow_"] button [data
 </style>""", unsafe_allow_html=True)
 
 
+LAST_MONTH = pd.Timestamp("2026-11-01")   # 마지막으로 다 채워진 달
+
+
 @st.cache_data
 def load(stamp=None):
     # stamp = 데이터 파일 수정 시각. 파일이 바뀌면 캐시를 새로 읽는다
@@ -138,6 +141,23 @@ def load(stamp=None):
         sg = xw[xw.region_level != "시도"].assign(depth=lambda x: x.region_path.str.count("/"))
         T["sgg_path"] = sg.sort_values("depth").drop_duplicates("sigungu_code", keep="last").set_index("sigungu_code").region_path.to_dict()
     d["team"] = T
+    # 2026년 12월은 수집 시점(12월 초)에 끝나지 않은 달이라 월별 그래프·최근 6개월 비교에서 뺀다
+    for n in ["agg_dept_month", "agg_proc_month"]:
+        d[n] = d[n][d[n].month <= LAST_MONTH]
+    hm = pd.read_parquet(PROC / "agg_hospital_month.parquet")
+    hm = hm[hm.month <= LAST_MONTH]
+    months = sorted(hm.month.unique())
+    rec, prev = months[-6:], months[-12:-6]
+    x = hm[hm.month.isin(rec + prev)].merge(d["agg_hospital"][["hospital_id", "sido"]].drop_duplicates("hospital_id"), on="hospital_id")
+    x = x.assign(per=np.where(x.month.isin(rec), "recent", "prev"), neg=x.n * x.neg)
+    g = x.groupby(["sido", "per"])[["n", "neg"]].sum().unstack()
+    pp = pd.DataFrame({"n_prev": g["n"]["prev"], "n_recent": g["n"]["recent"],
+                       "neg_rate_prev": g["neg"]["prev"] / g["n"]["prev"],
+                       "neg_rate_recent": g["neg"]["recent"] / g["n"]["recent"]}).reset_index()
+    pp["sido_code"] = pp.sido.map({f["properties"]["name"]: f["properties"]["code"] for f in d["sido_geo"]["features"]})
+    pp["change"] = pp.neg_rate_recent - pp.neg_rate_prev
+    pp["recent_from"], pp["recent_to"] = rec[0].strftime("%Y-%m"), rec[-1].strftime("%Y-%m")
+    d["agg_sido_period"] = pp.dropna(subset=["sido_code"])
     return d
 
 
@@ -838,7 +858,7 @@ with tab3:
                 fig.add_trace(go.Scatter(x=x.month, y=x.neg_rate, name=name, mode="lines+markers", line=dict(color=col, width=2),
                                          marker=dict(size=4), customdata=x.n,
                                          hovertemplate=f"{name} %{{y:.1%}} (%{{customdata:,}}건)<extra></extra>"), 1, 1)
-            ev = EV[EV.month >= start]
+            ev = EV[(EV.month >= start) & (EV.month <= LAST_MONTH)]
             for et, col in EVENT_COLOR.items():
                 x = ev[ev.event_type == et]
                 fig.add_trace(go.Bar(x=x.month, y=x.n, name=et, marker_color=col,
