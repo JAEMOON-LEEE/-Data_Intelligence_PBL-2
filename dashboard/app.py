@@ -853,10 +853,11 @@ with tab3:
                 at = lambda f: x0 + (x1 - x0) * f
                 TA = TA.assign(mx=pd.to_datetime(TA["년월"] + "-01"))
                 TA = TA[TA.mx >= x0]
-                # 최고점 주석은 그래프 위쪽, 최저점 주석은 0% 아래쪽 빈칸에 왼쪽부터 차례로 놓는다
-                for kind, ty, fx in [("최고", top * 1.38, (0.2, 0.68)), ("최저", -top * 0.42, (0.28, 0.72))]:
-                    sub = TA[TA["구분"] == kind].sort_values(["mx", "진료과"])
+                # 피부과(주황) 주석은 그래프 위쪽, 성형외과(파랑) 주석은 0% 아래쪽 빈칸에 날짜 순으로 놓는다
+                for dept_, ty, fx in [("피부과", top * 1.38, (0.3, 0.74)), ("성형외과", -top * 0.42, (0.3, 0.74))]:
+                    sub = TA[TA["진료과"] == dept_].sort_values("mx")
                     for (_, r), f in zip(sub.iterrows(), fx):
+                        kind = r["구분"]
                         note = str(r["주석"])
                         note = "<br>".join(note[i:i + 17] for i in range(0, len(note), 17))
                         col = DEPT_COLOR.get(r["진료과"], INK)
