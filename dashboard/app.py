@@ -876,10 +876,6 @@ with tab3:
             fig.update_yaxes(tickformat=".0%", title_text="부정 리뷰 비율", row=1, col=1)
             fig.update_yaxes(title_text="받은 혜택 (혜택별)", row=2, col=1)
             st.plotly_chart(fig, width="stretch", config={"displaylogo": False})
-            if series == "진료과" and D["team"].get("trend") is not None:
-                st.markdown('<p class="note">주석 = 진료과별 부정률 최고·최저 달(월 30건 이상) 리뷰에서 문서요약 팀이 뽑은 근거. '
-                            '2026년 하반기는 병원당 최신 40건만 수집돼 대형 병원 비중이 높아, 부정률이 실제보다 낮게 나올 수 있음.</p>',
-                            unsafe_allow_html=True)
             if series == "시술":
                 st.multiselect("시술 (최대 3개)", PROCEDURES, default=["눈", "필러/보톡스", "피부/레이저"], max_selections=3, key="t_procs")
         gauges([(recent["성형외과"][0], 0.2, pct(recent["성형외과"][0]), "성형외과 최근 6개월 부정률"),
