@@ -24,7 +24,17 @@ _GIFT = r"사은품|기념품|경품|기프티콘|상품권|기념\s*선물|증�
 _ITEM = r"마스크\s*팩|재생\s*크림|수분\s*크림|화장품|샴푸|우산|에코백|커피\s*(?:쿠폰|교환권)|마사지기|텀블러"
 _SERVICE = (r"시술|치료|케어|관리|제모|레이저|보톡스|토닝|진정\s*팩|피부\s*(?:진단|측정)|"
             r"필링|압출|마사지|주사|리터치|팩\s*관리|필러|비립종|쥐젖|사마귀|아쿠아필|재수술|LDM")
+# For free treatment, require treatment or receipt evidence close to the offer.
+# A generic "했어요" can refer to an inquiry, application or reservation.
+_SERVICE_USED = (
+    r"받(?:았|아서|아\s*봤|고\s*(?:왔|갑|가요))|맞(?:았|고\s*(?:왔|갑|가요))|"
+    r"(?:시술|치료|관리|제모|레이저|필링|마사지|팩|주사|보톡스|토닝)\s*(?:을|를|도|까지)?\s*"
+    r"(?:했|하였|하고\s*(?:왔|갑|가요)|받았|해\s*(?:봤|주셨|주셔|줬))|"
+    r"(?:해|챙겨|제공해)\s*(?:줬|주셨|주셔서|주시고|줌)"
+)
 _COMPLIMENTARY = r"무료로|공짜로|무상으로|서비스로|덤으로"
+_FREE = r"무료(?:로)?|공짜(?:로)?|무상(?:으로)?|서비스로|덤으로"
+_DIRECT_SERVICE_ACTION = r"\s*(?:을|를|도|까지|은|는)?\s*(?:했|하였|해\s*(?:봤|주셨|주셔서|줬)|받았|맞았)"
 _PROVIDED = r"(?:제거해|빼|놔|놓아|넣어|해|제공해|쏴)\s*(?:주셨|주셔|주시고|줬)|받았|맞았"
 _BONUS = r"(?<![\d+])\d{1,2}\s*[+＋]\s*\d{1,2}(?![\d+])|원\s*플러스\s*원|원쁠원"
 _CASH = r"캐[시쉬]\s*백|페이\s*백|현금\s*(?:리워드|환급)|결제\s*금액.{0,8}돌려"
@@ -36,25 +46,47 @@ _BENEFIT_CUE = re.compile(fr"{_PRICE}|{_EVENT}|{_COUPON}|{_POINTS}|{_CASH}|{_GIF
 # later, unrelated treatment must not turn a refused offer into a redemption.
 _NONUSE = re.compile(
     r"안\s*(?:받|되|돼|해\s*주|된|됐|썼|했)|못\s*(?:받|쓰|썼|했|사용|써)|"
-    r"(?:되지|받지|주지|해주지|적용되지|쓰지|적립되지|사용하지)\s*(?:않|못)|(?:거절|거부|미사용|사용\s*불가)|"
+    r"(?:되지|받지|받진|주지|해\s*주지|적용되지|쓰지|쓰진|적립되지|사용하지|이용하지)\s*(?:는\s*)?(?:않|못)|"
+    r"(?:받을|쓸|사용할|적용할|이용할|적립할)\s*수\s*(?:가\s*|도\s*)?없|"
+    r"(?:(?:적용|지급|적립|사용|이용)\s*불가|미\s*(?:적용|지급|사용|적립)|거절|거부)|"
     r"(?:받으려|쓰려|받으러|적용받으려)(?:고|는|던)|(?:받은|적용된|사용한)\s*(?:게|건|것이|것은)\s*아니|"
     r"(?:받|사|쓰|적립하|사용하|결제하)면\s*.{0,8}(?:준|줘|드|할인|적립)|"
     r"(?:받|맞|사|쓰|되|하)(?:고\s*싶|려고\s*(?:했|하)|실\s*수|시면|신다면|신분|세요)|"
     r"(?:제공|할인|적립|지급|증정|받|준|한|드린)다(?:고|길래|는데|네요)|"
     r"(?:할인|쿠폰|혜택|서비스|선물|이벤트)(?:이|가|은|는|도)?\s*(?:없|끝났|아니)|"
     r"(?:줄|준|된|해준|드린|주신|해주신)다고|받을\s*(?:예정|계획|거예|거에|수\s*있(?:대|다고|다니|으니))|"
-    r"(?:다음에|다음번에|나중에).{0,15}(?:받|써|쓰|이용|할까)|"
+    r"(?:다음에|다음번에|나중에).{0,15}(?:받|써|쓰|이용하)(?:으러|으려|을까|을게|을\s*(?:예정|계획|거)|"
+    r"고\s*싶|아\s*보려|어\s*보려|려\s*고|볼\s*(?:예정|계획|거|게|까))|"
     r"(?:주차|발렛|주차장)\s*(?:무료|할인)|(?:민생|상생|소비|재난)\s*(?:회복)?\s*쿠폰"
 )
 _THIRD_PARTY = re.compile(r"(?:친구|지인|언니|동생)(?:가|이|는)\s*.{0,22}?(?:받았다고|받았다길|맞았다고|했다길|받았대)")
-_REPORTED = re.compile(r"^(?:던데|다(?:고|길래)|으면|으면\s*좋|으면\s*해|을\s*텐데|을\s*때|으면\s*해서)")
+_REPORTED = re.compile(r"^(?:던데|다(?:고|길래)|으면|을\s*텐데|을\s*때|는지|나요|냐고|는다고|을까요|을지)")
 _GIFT_EXCLUSION = re.compile(r"(?:생일|생신|효도|결혼|졸업|추석|크리스마스|새해|연말)\s*선물|"
                              r"(?:나|저|엄마|어머니|아빠|부모님|자신|남편|친구)(?:에게|한테|께)\s*(?:주는\s*)?선물")
 _CASH_EXCLUSION = re.compile(r"부가세|부가가치세|세금|실손|보험금|택스\s*리펀|예약금\s*환불|결제\s*취소")
-_SEGMENT_BREAK = re.compile(r"[,;]|(?:지만|는데도|반면|대신|반대로)|(?<=[았었됐했썼])고\s+|"
-                            r"(?:못\s*썼|거절했|안\s*됐)(?:고|는데)")
-_INQUIRY = re.compile(r"(?:안내|설명|상담|문의|권유|제안|추천|예약|구경|방문)\s*(?:을|를)?\s*(?:받았|했|하였)|"
-                      r"(?:주신|준|된|받는)다고\s*(?:안내|설명|했)|(?:정상가|정가)(?:로|를|에)\s*(?:결제|냈|지불)")
+_SEGMENT_BREAK = re.compile(r"[,;]|(?:지만|는데도|반면|대신|반대로|다만)|(?<=[았었였됐했썼])고\s+")
+# Keep the denial in its clause while separating a later receipt of another
+# benefit, even when a review has no space after the connecting ending.
+_DENIAL_JOIN = re.compile(
+    r"(못\s*(?:받았|썼|했|사용했)|안\s*(?:된|됐|받았|썼)|없었|(?:불가|거절|거부)(?:했|됐))"
+    r"(?:고|는데|대서)"
+)
+_INQUIRY = re.compile(
+    r"(?:안내|설명|상담|문의|권유|제안|추천|예약|구경|방문)\s*(?:을|를)?\s*(?:받았|했|하였)|"
+    r"(?:안내|설명|상담|문의|권유|예약|신청|확인)\s*(?:을|를)?\s*만\s*"
+    r"(?:받|했|하였|하고|해\s*봤|드렸|드려)|"
+    r"(?:물어|여쭤|알아)\s*(?:만\s*(?:봤|보고)|보기만)|"
+    r"(?:가능한\s*지|가능\s*여부|되는\s*지|혜택\s*여부|할인\s*여부)\s*(?:를|만)?\s*(?:문의|확인|물어|여쭤)|"
+    r"(?:주신|준|된|받는)다고\s*(?:안내|설명|했)|"
+    r"(?:정상가|정가)(?:로|를|에)\s*(?:결제|냈|지불|구매)"
+)
+_FREE_EXCLUSION = re.compile(
+    r"무료\s*(?:상담|안내|예약|문의|방문|통역|주차|발렛)|"
+    r"(?:유료|정가|정상가)\s*(?:로|에)|"
+    r"(?:쿠폰|바우처|이용권|체험권)\s*(?:을|를|이|가|도|은|는)?\s*(?:받았|받고|받아|받음|제공|수령)|"
+    r"(?:문의|질문)\s*(?:을|를)?\s*(?:드리|드렸|드려|하고|했|하였|해|만)|"
+    r"(?:물어|여쭤)\s*(?:본|봤|보았|보고|만)"
+)
 
 def _near(left, right, distance):
     return fr"(?:{left}).{{0,{distance}}}?(?:{right})"
@@ -82,10 +114,12 @@ _BENEFIT_RULES = (
                  _near(_ITEM, r"(?:도|을|를|까지)?\s*(?:무료로\s*(?:받았|주셨|주셔)|챙겨\s*(?:주셨|주셔|주시고|줬))", 2),
                  _near(r"(?:사은품|선물|경품)(?:으로|로)", _near(_ITEM, _GOT, 12), 6),
                  _near(_near(_EVENT, _ITEM, 25), _GOT, 14)),
-    _match_rules(_near(r"무료(?:로)?|공짜로|무상으로|서비스로|덤으로", _near(_SERVICE, _USED, 14), 12),
+    _match_rules(fr"(?:{_FREE})\s*(?:{_SERVICE}){_DIRECT_SERVICE_ACTION}",
+                 fr"(?:{_SERVICE})\s*(?:을|를|도|까지|은|는)?\s*(?:{_FREE}){_DIRECT_SERVICE_ACTION}",
+                 _near(_FREE, _near(_SERVICE, _SERVICE_USED, 14), 12),
                  _near(_COMPLIMENTARY, _near(_SERVICE, _PROVIDED, 10), 9),
                  _near(_SERVICE, _near(_COMPLIMENTARY, _PROVIDED, 10), 5),
-                 _near(_SERVICE, r"(?:를|을|도|까지)?\s*(?:무료로|공짜로|무상으로|서비스로|무료\s*서비스).{0,14}(?:"+_USED+"|해줌|받고)", 4),
+                 _near(_SERVICE, r"(?:를|을|도|까지)?\s*(?:무료로|공짜로|무상으로|서비스로|무료\s*서비스).{0,14}(?:"+_SERVICE_USED+"|해줌|받고)", 4),
                  _near(_near(_SERVICE, r"서비스", 3), _GOT, 14)),
     _match_rules(_near(_BONUS, _USED, 44), _near(_USED, "(?:"+_BONUS+r")\s*(?:적용|행사로|덕분)", 12),
                  _near(r"(?:추가\s*\d+\s*회|\d+\s*회\s*(?:더|추가)|한\s*(?:회|부위|번)\s*더)\s*(?:무료|서비스|공짜|덤)", _GOT, 15),
@@ -94,23 +128,36 @@ _BENEFIT_RULES = (
 )
 
 
+def _candidate_matches(pattern, clause):
+    # A rejected candidate can span a later, explicit receipt of the same benefit.
+    # Resume after the candidate's start so that later evidence is still checked.
+    start = 0
+    while match := pattern.search(clause, start):
+        yield match
+        start = match.start() + 1
+
+
 def rule_benefits(text):
     if not _BENEFIT_CUE.search(text):
         return set()
     found = set()
     for sentence in _SENTENCE.finditer(text):
-        for clause in _SEGMENT_BREAK.split(sentence.group()):
+        clauses = _SEGMENT_BREAK.split(_DENIAL_JOIN.sub(r"\1;", sentence.group()))
+        for clause in clauses:
             for label, pattern in zip(BENEFIT_NAMES, _BENEFIT_RULES, strict=True):
                 if label in found:
                     continue
-                for match in pattern.finditer(clause):
+                for match in _candidate_matches(pattern, clause):
                     local = clause[max(0, match.start()-10):match.end()+8]
-                    if (_NONUSE.search(local) or _INQUIRY.search(match.group())
+                    evidence = match.group()
+                    if (_NONUSE.search(local) or _INQUIRY.search(evidence)
                             or _REPORTED.match(clause[match.end():]) or _THIRD_PARTY.search(clause)):
                         continue
                     if label == "사은품·경품" and _GIFT_EXCLUSION.search(local):
                         continue
                     if label == "캐시백·페이백" and _CASH_EXCLUSION.search(clause):
+                        continue
+                    if label == "무료시술·관리" and _FREE_EXCLUSION.search(evidence):
                         continue
                     if label == "할인쿠폰" and re.search(r"음료|커피|주차|민생|소비쿠폰", local):
                         continue

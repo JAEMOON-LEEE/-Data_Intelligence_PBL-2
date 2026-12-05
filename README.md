@@ -38,7 +38,7 @@ python preprocess_emoji.py
 ```
 `preprocess_schema.json`은 원본 리뷰와 한국어 전처리본의 열 구조를 정의합니다. 한국어·영어 전처리에서는 탐지된 개인 식별정보를 가립니다. 검증에 사용한 원본 143,845건에서 한국어 139,258건, 영어 233건, 이모지 전용 581건을 재현했습니다.
 
-한국어 전처리 한 번으로 기본 열 15개에 혜택 표시 열 7개와 `event_benefit_totals`를 더한 **23열**을 생성합니다. 리뷰에서 받은 것으로 확인되는 혜택은 `event_mentioned=TRUE`로 표시합니다. 한 리뷰에 여러 혜택이 있으면 `event_type`에 `|`로 구분해 기록하고, 유형별 열은 각각 `1`로 표시합니다. 혜택 유형별 전체 합계 JSON은 첫 데이터 행에만 저장합니다. 과거 검토 결과는 [혜택 보정 파일](collection_preprocessing/event_benefit_reviewed.json)에 정제 본문의 SHA-256과 유형별 판정으로 보관합니다.
+한국어 전처리 한 번으로 기본 열 15개에 혜택 표시 열 7개와 `event_benefit_totals`를 더한 **23열**을 생성합니다. 리뷰에서 받은 것으로 확인되는 혜택은 `event_mentioned=TRUE`로 표시합니다. 문의·안내·예약에 그쳤거나 받지 못한 혜택은 제외하고, 같은 리뷰에서 받은 것으로 확인되는 다른 혜택은 표시합니다. 한 리뷰에 여러 혜택이 있으면 `event_type`에 `|`로 구분해 기록하고, 유형별 열은 각각 `1`로 표시합니다. 혜택 유형별 전체 합계 JSON은 첫 데이터 행에만 저장합니다. 과거 검토 결과는 [혜택 보정 파일](collection_preprocessing/event_benefit_reviewed.json)에 정제 본문의 SHA-256과 유형별 판정으로 보관합니다.
 
 기존 CSV와 비교할 때는 `python preprocess_ko.py --output preprocessed_ko_check.csv --log preprocess_ko_check.jsonl`처럼 별도 경로를 지정합니다. 기본 전처리는 같은 경로에 이미 있는 CSV의 내용이 다르면 오류를 반환하고 기존 파일을 보존합니다.
 
