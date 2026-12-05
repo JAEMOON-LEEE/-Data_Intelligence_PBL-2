@@ -1,4 +1,8 @@
-"""한글 본문과 한글 반응을 선별하고 Kiwi 문장·형태소를 CSV에 저장한다."""
+"""한국어 리뷰의 문장·형태소와 리뷰에 기록된 수령 혜택을 전처리한다.
+
+event_type은 복수 혜택을 |로 구분한다. benefit_*는 리뷰당 0/1이며
+event_benefit_totals는 첫 데이터 행에 전체 혜택별 합계를 JSON으로 기록한다.
+"""
 import argparse
 import csv
 import hashlib
@@ -15,6 +19,8 @@ from importlib.metadata import version
 from pathlib import Path
 
 import regex
+
+from benefit_rules import BENEFIT_FLAGS, BENEFIT_NAMES, rule_benefits
 
 from preprocess_emoji import (
     EMOJI_SEQUENCE, MASK, ROOT, SCHEMA, SCHEMA_PATH, SOURCE_DEPARTMENTS,
@@ -160,7 +166,8 @@ PATIENT_OR_REPORTED = re.compile(
 QUOTED_TEXT = re.compile(r'"[^"\n]*"|“[^”\n]*”|‘[^’\n]*’|(?<!\w)\x27[^\x27\n]*\x27(?!\w)')
 
 
-def event_type(text):
+# The English and translated-review scripts use the original mention categories.
+def legacy_event_type(text):
     if PROMOTION.search(text):
         return "프로모션"
     if DISCOUNT.search(text):
@@ -172,6 +179,45 @@ def event_type(text):
         if EVENT_CONTEXT.search(statement) or (EVENT.search(statement) and CLINIC_CONTEXT.search(statement)):
             return "기타"
     return None
+
+
+# Existing preprocessing callers import event_type; local English runners also
+# import the explicit legacy name.
+event_type = legacy_event_type
+
+BENEFIT_TOTALS_FIELD = "event_benefit_totals"
+KO_OUTPUT_FIELDS = [*FIELDS, *SCHEMA["benefit_columns"]]
+BENEFIT_REVIEW_PATH = ROOT / "event_benefit_reviewed.json"
+BENEFIT_RULES_PATH = ROOT / "benefit_rules.py"
+BENEFIT_LABEL_FLAGS = tuple(zip(BENEFIT_NAMES, BENEFIT_FLAGS, strict=True))
+if list(SCHEMA["benefit_columns"]) != [*BENEFIT_FLAGS, BENEFIT_TOTALS_FIELD]:
+    raise ValueError("Korean benefit schema does not match the classifier")
+
+
+def load_reviewed_benefits():
+    # The exact normalized and masked text determines whether a reviewed
+    # correction applies. New texts use the general rules.
+    data = json.loads(BENEFIT_REVIEW_PATH.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError("Expected benefit decisions indexed by SHA-256")
+    labels = set(BENEFIT_NAMES)
+    for fingerprint, changes in data.items():
+        if (not re.fullmatch(r"[a-f0-9]{64}", fingerprint) or not isinstance(changes, dict)
+                or not changes or not set(changes) <= labels
+                or any(type(value) is not bool for value in changes.values())):
+            raise ValueError("Invalid reviewed benefit decision")
+    return data
+
+
+def received_benefits(text, decisions):
+    found = rule_benefits(text)
+    key = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    for name, used in decisions.get(key, {}).items():
+        if used:
+            found.add(name)
+        else:
+            found.discard(name)
+    return tuple(name for name in BENEFIT_NAMES if name in found)
 
 
 def is_advertisement(text):
@@ -675,8 +721,6 @@ def korean_rows(source, report, hospital_pattern, people_by_hospital):
         if reason:
             excluded[reason] += 1
             continue
-        event = event_type(text)
-        row["event_mentioned"], row["event_type"] = ("TRUE", event) if event else ("FALSE", "NULL")
         row["review_text"], row["text_kind"], row["review_language"] = text, kind, "ko"
         yield row
 
@@ -687,13 +731,10 @@ def transform(source, target, kiwi, report, hospital_pattern, people_by_hospital
     excluded = report["excluded"]
     excluded["emoji_only"] = 0
     report["saved_by_department"] = Counter()
-    report["events"] = Counter()
     with target.open("w", encoding="utf-8-sig", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=FIELDS)
         writer.writeheader()
         for row in korean_rows(source, report, hospital_pattern, people_by_hospital):
-            event = row["event_type"] if row["event_mentioned"] == "TRUE" else "미언급"
-            report["events"][event] += 1
             saved[row["text_kind"]] += 1
             report["saved_by_department"][row["department"]] += 1
             batch.append(row)
@@ -713,8 +754,79 @@ def transform(source, target, kiwi, report, hospital_pattern, people_by_hospital
     report["stage_counts"] = stages
 
 
-def verify_csv(path, hospital_pattern):
-    columns = FIELDS
+def refresh_benefits(path, decisions):
+    """Reclassify an existing Korean CSV and verify its unchanged review data before replacement."""
+    before = sha256_file(path)
+    assignments = {}
+    totals = dict.fromkeys(BENEFIT_NAMES, 0)
+    with path.open(encoding="utf-8-sig", newline="") as source:
+        reader = csv.DictReader(source, strict=True)
+        if reader.fieldnames not in (FIELDS, KO_OUTPUT_FIELDS):
+            raise ValueError("Unexpected Korean review CSV header")
+        for row in reader:
+            rid = row["review_id"]
+            if not rid or rid in assignments or None in row or None in row.values():
+                raise ValueError(f"Malformed or duplicate review: {rid}")
+            labels = received_benefits(row["review_text"], decisions) if row["text_kind"] == "ko_text" else ()
+            assignments[rid] = labels
+            for name in labels:
+                totals[name] += 1
+
+    summary = compact(totals)
+    unchanged = [key for key in FIELDS if key not in ("review_id", "event_mentioned", "event_type")]
+    with tempfile.NamedTemporaryFile(dir=path.parent, prefix=path.name+".", suffix=".tmp", delete=False) as stage:
+        temp = Path(stage.name)
+    try:
+        restrict_output(temp)
+        with path.open(encoding="utf-8-sig", newline="") as source, temp.open("w", encoding="utf-8-sig", newline="") as out:
+            writer = csv.DictWriter(out, fieldnames=KO_OUTPUT_FIELDS)
+            writer.writeheader()
+            for index, row in enumerate(csv.DictReader(source, strict=True)):
+                labels = assignments[row["review_id"]]
+                row["event_mentioned"] = "TRUE" if labels else "FALSE"
+                row["event_type"] = "|".join(labels) if labels else "NULL"
+                row.update({col: int(name in labels) for name, col in BENEFIT_LABEL_FLAGS})
+                row[BENEFIT_TOTALS_FIELD] = summary if index == 0 else ""
+                writer.writerow(row)
+            out.flush()
+            os.fsync(out.fileno())
+
+        counted = dict.fromkeys(BENEFIT_NAMES, 0)
+        matched = multiple = saved_rows = 0
+        with path.open(encoding="utf-8-sig", newline="") as source, temp.open(encoding="utf-8-sig", newline="") as out:
+            result = csv.DictReader(out, strict=True)
+            if result.fieldnames != KO_OUTPUT_FIELDS:
+                raise ValueError("Saved header mismatch")
+            pairs = zip(csv.DictReader(source, strict=True), result, strict=True)
+            for index, (old, new) in enumerate(pairs):
+                rid = new["review_id"]
+                if new["review_id"] != old["review_id"] or any(old[key] != new[key] for key in unchanged):
+                    raise ValueError(f"Non-event data changed at review {rid}")
+                labels = tuple(new["event_type"].split("|")) if new["event_type"] != "NULL" else ()
+                if labels != assignments[rid] or new["event_mentioned"] != ("TRUE" if labels else "FALSE"):
+                    raise ValueError(f"Event fields disagree at review {rid}")
+                for name, col in BENEFIT_LABEL_FLAGS:
+                    if new[col] != str(int(name in labels)):
+                        raise ValueError(f"Flag disagrees at review {rid}: {name}")
+                    counted[name] += int(new[col])
+                if new[BENEFIT_TOTALS_FIELD] != (summary if index == 0 else ""):
+                    raise ValueError("Saved totals field mismatch")
+                saved_rows += 1
+                matched += bool(labels)
+                multiple += len(labels) > 1
+        if counted != totals or saved_rows != len(assignments):
+            raise ValueError("Counts differ after reopening CSV")
+        if sha256_file(path) != before:
+            raise ValueError("Korean CSV changed during benefit processing")
+        if sha256_file(temp) != before:
+            temp.replace(path)
+        return {"rows": saved_rows, "with_benefits": matched, "multiple_benefits": multiple, "benefits": totals}
+    finally:
+        temp.unlink(missing_ok=True)
+
+
+def verify_csv(path, hospital_pattern, benefit_decisions):
+    columns = KO_OUTPUT_FIELDS
     ids = set()
     kinds = Counter()
     departments = Counter()
@@ -740,10 +852,11 @@ def verify_csv(path, hospital_pattern):
                 raise ValueError(f"Selection mismatch at row {n}")
             if row["department"] not in SOURCE_DEPARTMENTS or row["review_language"] != "ko":
                 raise ValueError(f"Unexpected department or language at row {n}")
-            event = event_type(text)
-            if (row["event_mentioned"], row["event_type"]) != (("TRUE", event) if event else ("FALSE", "NULL")):
+            labels = received_benefits(text, benefit_decisions) if kind == "ko_text" else ()
+            expected_event = ("TRUE", "|".join(labels)) if labels else ("FALSE", "NULL")
+            if (row["event_mentioned"], row["event_type"]) != expected_event:
                 raise ValueError(f"Event fields disagree with the review at row {n}")
-            events[event or "미언급"] += 1
+            events.update(labels or ("미언급",))
             morphs = json.loads(row["morphs_by_sentence"])
             contents = json.loads(row["content_tokens_by_sentence"])
             if not isinstance(morphs, list) or not isinstance(contents, list) or len(morphs) != len(contents):
@@ -810,6 +923,9 @@ def run(source, output, log, workers):
     temp = None
     try:
         report["input_sha256"] = sha256_file(source)
+        report["benefit_rules_sha256"] = sha256_file(BENEFIT_RULES_PATH)
+        report["benefit_decisions_sha256"] = sha256_file(BENEFIT_REVIEW_PATH)
+        benefit_decisions = load_reviewed_benefits()
         kiwi = make_kiwi(workers)
         report["semantic_checks"] = semantic_checks(kiwi)
         hospital_pattern, people_by_hospital = review_name_patterns(source_rows(source))
@@ -817,8 +933,13 @@ def run(source, output, log, workers):
             temp = Path(f.name)
         restrict_output(temp)
         transform(source, temp, kiwi, report, hospital_pattern, people_by_hospital)
+        print("Classifying and verifying received benefits", flush=True)
+        benefits = refresh_benefits(temp, benefit_decisions)
+        report["benefits"] = benefits
+        events = {**benefits["benefits"], "미언급": benefits["rows"] - benefits["with_benefits"]}
+        report["events"] = {label: count for label, count in events.items() if count}
         print("Reopening CSV for full validation", flush=True)
-        report["validation"] = verify_csv(temp, hospital_pattern)
+        report["validation"] = verify_csv(temp, hospital_pattern, benefit_decisions)
         if report["validation"]["kinds"] != {k: v for k, v in report["saved"].items() if v}:
             raise ValueError("Written and reopened counts disagree")
         if report["validation"]["departments"] != report["saved_by_department"]:
@@ -828,6 +949,9 @@ def run(source, output, log, workers):
         report["input_final_sha256"] = sha256_file(source)
         if report["input_final_sha256"] != report["input_sha256"]:
             raise ValueError("Source changed during processing")
+        if (report["benefit_rules_sha256"] != sha256_file(BENEFIT_RULES_PATH)
+                or report["benefit_decisions_sha256"] != sha256_file(BENEFIT_REVIEW_PATH)):
+            raise ValueError("Benefit inputs changed during processing")
         report["output_sha256"] = sha256_file(temp)
         report["output_bytes"] = temp.stat().st_size
         # Before publishing, compare past successful runs with identical input, rules and environment.
@@ -836,7 +960,12 @@ def run(source, output, log, workers):
             with log.open(encoding="utf-8") as f:
                 for line in f:
                     item = json.loads(line)
-                    keys = ("input_sha256", "script_sha256", "schema_sha256", "shared_preprocess_sha256", "privacy_decisions_sha256", "verified_bodies_sha256", "email_pattern", "packages", "kiwi_model_type", "python", "workers")
+                    keys = (
+                        "input_sha256", "script_sha256", "schema_sha256", "shared_preprocess_sha256",
+                        "privacy_decisions_sha256", "verified_bodies_sha256", "email_pattern",
+                        "benefit_decisions_sha256", "benefit_rules_sha256", "packages",
+                        "kiwi_model_type", "python", "workers",
+                    )
                     if item.get("status") == "verified" and all(item.get(k) == report[k] for k in keys):
                         previous = item
         if previous:
@@ -877,6 +1006,10 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, default=ROOT / "preprocessed_ko.csv")
     parser.add_argument("--log", type=Path, default=SCHEMA_PATH.with_name("preprocess_ko_log.jsonl"))
     parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--benefits-only", action="store_true", help="Reclassify benefits in an existing Korean --output CSV")
     args = parser.parse_args()
-    run(args.input, args.output, args.log, args.workers)
+    if args.benefits_only:
+        print(json.dumps(refresh_benefits(args.output, load_reviewed_benefits()), ensure_ascii=False, indent=2))
+    else:
+        run(args.input, args.output, args.log, args.workers)
 

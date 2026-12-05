@@ -1,5 +1,5 @@
 {
-  "version": "cosmetic-ko-v5",
+  "version": "cosmetic-ko-v6",
   "encoding": "UTF-8-SIG",
   "null_value": "NULL",
   "source_departments": ["성형외과", "피부과"],
@@ -19,5 +19,15 @@
     "text_kind": {"type": "enum", "values": ["ko_text", "reaction_only"], "nullable": false},
     "morphs_by_sentence": {"type": "JSON array of sentence objects with text offsets and morphological tokens", "nullable": false},
     "content_tokens_by_sentence": {"type": "JSON array of sentence token arrays", "nullable": false}
+  },
+  "benefit_columns": {
+    "benefit_discount": {"type": "integer", "values": [0, 1], "nullable": false},
+    "benefit_coupon": {"type": "integer", "values": [0, 1], "nullable": false},
+    "benefit_points": {"type": "integer", "values": [0, 1], "nullable": false},
+    "benefit_cashback": {"type": "integer", "values": [0, 1], "nullable": false},
+    "benefit_gift": {"type": "integer", "values": [0, 1], "nullable": false},
+    "benefit_free_service": {"type": "integer", "values": [0, 1], "nullable": false},
+    "benefit_bonus": {"type": "integer", "values": [0, 1], "nullable": false},
+    "event_benefit_totals": {"type": "JSON object of counts by benefit type", "nullable": true, "storage": "first data row only; empty thereafter"}
   }
 }
