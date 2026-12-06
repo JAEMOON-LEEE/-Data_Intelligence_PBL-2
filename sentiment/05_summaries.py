@@ -1,6 +1,7 @@
-"""[5단계] 대시보드 탭별 요약문 생성 — 문서 요약 최종 선정 모델(수정 KoBART)을 리뷰 묶음에 적용.
+"""[5단계] 이전 실험의 묶음별 리뷰 요약과 최근 6개월 부정률 집계를 생성한다.
 
-문제지 '통합 대시보드: 탭별 감성 지도와 요약문을 함께 표시'에 맞춰 묶음별 요약을 만든다.
+현재 대시보드의 최종 요약 모델은 TextRank+MMR이다. 화면은 document_summary/combined_ko/results의 textrank_mmr_summary 열을 읽는다.
+이 스크립트에서 생성하는 실험용 요약 묶음은 다음과 같다.
   - neg_region : 지역(시도·시군구) × 진료과(전체·성형외과·피부과)의 부정 리뷰 → 핵심 불만 요약 (감성 지도 탭)
   - pos_proc   : 진료과(성형외과·피부과) × 지역 × 시술의 긍정 리뷰 → 호감 요약 (지역 특화 탭)
   - hosp_proc  : 병원 × 시술 (순위 대상, 언급 10건 이상) 리뷰 → 병원 시술 요약 (부위별 병원 탭)
@@ -9,13 +10,13 @@
   - hospital   : document_summary/results/summary_ko.csv 의 병원별 수정 KoBART 요약 (감성 지도 탭 병원 목록)
 추가로 추이 탭 지도용 시도별 '최근 6개월 vs 직전 6개월' 부정률(agg_sido_period)을 만든다.
 
---model kobart (기본, 최종 선정 모델)
+--model kobart (이 실험 스크립트의 기본값)
   문서요약 팀 코드(document_summary/generate.py)의 FocusDecoder 를 그대로 호출한다. 병원 묶음(평균 40건)과
   입력 규모를 맞추려고, 지역 묶음은 TextRank 중요도가 높은 문장이 있는 리뷰 40건을 골라 넣는다.
   먼저 `python document_summary/summary.py prepare ko` 로 모델을 받아야 한다 (Hugging Face 접속 필요).
 --model textrank (비교·대체용)
   document_summary/extract.py 의 centrality(TextRank)·canonical 을 그대로 쓰고 MMR(0.7·중요도 − 0.3·유사도)로 3문장.
-어느 쪽이든 결과의 사람 이름은 가리고, 어떤 모델로 만들었는지 model 열에 남겨 대시보드가 그대로 표시한다.
+두 방식 모두 결과의 사람 이름을 가리고, 요약에 사용한 모델을 model 열에 기록한다.
 
 입력: ../preprocessed_ko.csv, data/processed/review_sentiment.parquet, sentiment/out/text_masked.parquet,
       document_summary/results/summary_ko.csv
@@ -220,12 +221,12 @@ pp["recent_from"] = pd.Timestamp(recent_m[0]).strftime("%Y-%m")
 pp["recent_to"] = pd.Timestamp(recent_m[-1]).strftime("%Y-%m")
 pp.to_parquet(PROC / "agg_sido_period.parquet", index=False)
 
-# 5) 병원별 요약: 문서요약 팀 결과(TextRank+MMR, 평가 1위)에서 이름만 가려 가져온다
+# 5) 이전 병원별 요약 실험의 결과를 읽고 사람 이름을 가린다.
 sk = BASE / "document_summary" / "results" / "summary_ko.csv"
 if not sk.exists():
     sk = CODE / "document_summary" / "results" / "summary_ko.csv"
 hs = pd.read_csv(sk, dtype=str, keep_default_na=False)
-# 팀 최종 선정 모델(수정 KoBART) 결과 열. 생성에 실패한 병원만 TextRank+MMR 로 채운다
+# 이전 병원별 실험에서 선정한 수정 KoBART 요약을 쓰고, 빈 경우 TextRank+MMR 요약으로 채운다.
 use_kb = hs.review_kobart_summary.str.strip() != ""
 hs["summary"] = hs.review_kobart_summary.where(use_kb, hs.textrank_mmr_summary).map(lambda t: mask_text(t)[0])
 hs["model"] = np.where(use_kb, "수정 KoBART", "TextRank+MMR")
