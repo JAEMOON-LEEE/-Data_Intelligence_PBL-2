@@ -1,5 +1,5 @@
 # 고정된 참조 요약과 AI 검토 기록의 무결성을 검사한다.
-"""Check the frozen GPT-Sol v2 references and their AI review records."""
+"""Check the frozen v2 references and their AI validation records."""
 
 import json
 import math
@@ -28,23 +28,31 @@ def verify_references():
         n, reviews = EXPECTED_COUNTS[lang]
         require(len(refs) == n and refs.keys() == audit.keys(), f"Reference hospital mismatch: {lang}")
         require(sum(int(row["input_review_count"]) for row in refs.values()) == reviews, f"Review count mismatch: {lang}")
+        decision_fields = ("decision_1", "decision_2")
+        evidence_fields = ("review_ids_1", "review_ids_2")
+        if "decision_1" not in next(iter(audit.values())):
+            # Earlier v2 archives used lettered columns for the same two decisions.
+            decision_fields = ("reviewer_A", "reviewer_B")
+            evidence_fields = ("review_ids_A", "review_ids_B")
         decisions = Counter()
         agreements = 0
         for key, row in refs.items():
             record = audit[key]
+            first, second = (record[field] for field in decision_fields)
             require(
                 row["reference_version"] == "v2" and row["language"] == record["language"] == lang
                 and row["input_review_count"] == record["input_review_count"]
                 and row["source_review_ids_sha256"] == record["input_ids_sha256"]
                 and row["validation_decision"] == record["final_decision"]
+                and row["validation_status"] == record["status"]
                 and row["reference_summary"].strip()
-                and record["reviewer_A"] in DECISIONS and record["reviewer_B"] in DECISIONS
-                and json.loads(record["review_ids_A"]) and json.loads(record["review_ids_B"])
+                and first in DECISIONS and second in DECISIONS
+                and all(json.loads(record[field]) for field in evidence_fields)
                 and json.loads(record["claims_and_evidence"]),
                 f"Invalid v2 audit link: {lang}/{key[0]}",
             )
-            same = record["reviewer_A"] == record["reviewer_B"]
-            require(int(record["initial_agreement"]) == same, f"Incorrect reviewer agreement: {lang}/{key[0]}")
+            same = first == second
+            require(int(record["initial_agreement"]) == same, f"Incorrect initial agreement: {lang}/{key[0]}")
             agreements += same
             decisions[DECISIONS[record["final_decision"]]] += 1
         retained = decisions["keep"] + decisions["style"]

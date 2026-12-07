@@ -7,7 +7,7 @@ import sys
 
 from batch_references import load_group
 from evaluation_sources import AI_MODEL, WORK, write_json
-from reference_review import invoke, validate
+from reference_review import REFERENCE_STATUS, invoke, public_review_note, validate
 
 
 def read(path):
@@ -27,7 +27,7 @@ def publish(tag):
         validate(record,set(group["idmap"]),group["limit"])
     assert check["independent_session"] and check["review_note"].strip()
     # The packet fingerprint is shared with the standalone backend, so that a
-    # rerun recognizes the same reviewed content. Store the actual reviewers.
+    # rerun recognizes the same reviewed content.
     out = {
         "family":info["family"],"key":info["key"],"packet_hash":group["sig"],
         "input_ids_sha256":info["reference_input_sha256"],"source_text_sha256":info["source_text_sha256"],
@@ -37,7 +37,7 @@ def publish(tag):
         "draft":{"sentences":draft["sentences"],"review_note":draft["review_note"]},
         "reference_summary":"\n".join(s["text"] for s in check["sentences"]),
         "claims":[{"text":s["text"],"review_ids":[group["idmap"][i] for i in s["ids"]]} for s in check["sentences"]],
-        "review_note":check["review_note"],"status":"AI 작성·독립 AI 검증, 사람 미검수"
+        "review_note":public_review_note(check["review_note"]),"status":REFERENCE_STATUS
     }
     if draft.get("map_blocks",1)>1:
         out["source_review_method"]=draft.get("source_review_method","원문 구간별 검토 후 인용 원문 재대조")

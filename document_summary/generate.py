@@ -441,8 +441,8 @@ class FocusDecoder(Generator):
             return None
         rid, span, source_terms = sources[best]
         precision = overlaps[best]
-        # Leave labels tied to the evidence for later human/AI verification; this
-        # lexical score only ranks candidates and has no claim of factual entailment.
+        # Keep the review ID and span so factual support can be checked at the source.
+        # Lexical overlap contributes to the candidate ranking.
         tags = self.aspects(sentence)
         supported = focus in tags if focus in self.markers else bool(self.issue.search(sentence))
         quality = 1.6 * precision + 0.35 * len(words & source_terms) / math.sqrt(len(words) * len(source_terms))

@@ -136,7 +136,7 @@ def save(job, results):
     write_json(directory()/(sample["tag"]+".json"),
                {"family":sample["family"],"key":sample["key"],"input_ids_sha256":sample["input_ids_sha256"],
                 "audit_hash":job["sig"],"reviewer":AI_MODEL,"reasoning":AI_EFFORT,
-                "status":"AI 원문 대조·사람 미검수","scope":item["범위"],
+                "status":"AI 원문 대조","scope":item["범위"],
                 "eligible_reviews":item["목적에맞는_후보리뷰"],"inspected_reviews":len(job["idmap"]),
                 "inspected_review_ids":list(job["idmap"].values()),"judgments":judgments})
 

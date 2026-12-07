@@ -4,7 +4,7 @@
 
 | 파일 | 내용 |
 |---|---|
-| [reference_validation_v2/reference_summaries_ko.csv](reference_validation_v2/reference_summaries_ko.csv), [영어](reference_validation_v2/reference_summaries_en.csv) | GPT-6.2-Sol Extra High 참조 요약 v2 두 개 |
+| [reference_validation_v2/reference_summaries_ko.csv](reference_validation_v2/reference_summaries_ko.csv), [영어](reference_validation_v2/reference_summaries_en.csv) | 한국어·영어 병원별 참조 요약 v2 |
 | [reference_validation_v2/](reference_validation_v2/) | 언어별 병원 단위 검증 기록, 최초 판정 일치율, 잠긴 참조 파일 해시 |
 | [results/summary_ko.csv](results/summary_ko.csv), [영어](results/summary_en.csv) | 병원별 최신 요약 세 가지와 추출 요약의 근거 리뷰 ID·문장 인덱스 |
 | [results/evaluation_by_model.csv](results/evaluation_by_model.csv), [병원별 상세표](results/evaluation_by_hospital.csv) | ROUGE-1·2·L·Lsum F1과 AI 원문 대조 오류분석 |
@@ -40,7 +40,7 @@ $python = "./.venv/Scripts/python.exe"
 & $python document_summary/summary.py evaluate --output-dir run_outputs/evaluation
 ```
 
-`verify-references`는 두 참조 요약의 SHA-256과 검증 기록, 병원·리뷰 건수, 판정 일치율을 대조합니다. `evaluate`는 공개된 최종 요약과 고정 참조로 병원·모델별 ROUGE 점수 222개를 다시 계산합니다. 한국어는 Kiwi 형태소, 영어는 ROUGE 기본 토큰화·어간 추출을 적용하고 Lsum은 줄바꿈으로 문장 경계를 구분합니다. 기존 AI 원문 대조 판정을 재사용하며, 참조 요약과 오류판정은 사람 미검수 상태입니다.
+`verify-references`는 두 참조 요약의 SHA-256과 검증 기록, 병원·리뷰 건수, 판정 일치율을 대조합니다. `evaluate`는 공개된 최종 요약과 고정 참조로 병원·모델별 ROUGE 점수 222개를 다시 계산합니다. 한국어는 Kiwi 형태소, 영어는 ROUGE 기본 토큰화·어간 추출을 적용하고 Lsum은 줄바꿈으로 문장 경계를 구분합니다. 참조 요약은 AI로 생성하고 AI로 검증했습니다. 오류 판정에는 기존 AI 원문 대조 기록을 사용합니다.
 
 직접 요약할 때는 로컬 전처리 CSV 경로를 지정합니다. 생성 모델은 처음 사용할 때 준비하며, `prepare`로 두 모델을 먼저 받을 수도 있습니다.
 

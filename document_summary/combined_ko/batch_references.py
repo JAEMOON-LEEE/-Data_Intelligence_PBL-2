@@ -5,7 +5,7 @@ import concurrent.futures
 import json
 
 from evaluation_sources import AI_EFFORT, AI_MODEL, FAMILIES, WORK, read_csv, write_json
-from reference_review import ANSWER_SCHEMA, invoke, reference, reference_signature, validate
+from reference_review import ANSWER_SCHEMA, REFERENCE_STATUS, invoke, public_review_note, reference, reference_signature, validate
 
 
 def load_group(tag):
@@ -40,7 +40,7 @@ def ai_batch(groups, drafts=None):
     schema = {"type":"object","properties":{"answers":{"type":"array","items":entry}},
               "required":["answers"],"additionalProperties":False}
     task = ("각 묶음의 원문만 읽고 독립적인 참조 요약을 작성한다." if drafts is None else
-            "별도의 독립 검토자다. 각 초안의 모든 주장과 빈도·주체·누락을 해당 묶음 원문과 대조하고 필요한 점을 수정해 확정한다.")
+            "각 초안을 독립적으로 검증한다. 모든 주장과 빈도·주체·누락을 해당 묶음 원문과 대조하고 필요한 점을 수정해 확정한다.")
     prompt = (task+" 모든 묶음에 한 항목씩 답하라. 묶음 간 근거를 섞지 않는다. 각 문장에 같은 묶음의 정확한 id들을 붙인다. "
               "review_note에는 각 묶음별 판단 근거 또는 수정 이유를 구체적으로 쓰고 비워두지 않는다. "
               "자료가 한 건이면 한 사례로 쓰고, 짧고 같은 내용은 한 문장이면 충분하다.")
@@ -89,8 +89,8 @@ def run_batch(groups):
             "inspected_reviews":len(g["source"]),"map_blocks":1,"model":AI_MODEL,"effort":AI_EFFORT,
             "draft":drafts[tag],"reference_summary":"\n".join(s["text"] for s in answer["sentences"]),
             "claims":[{"text":s["text"],"review_ids":[g["idmap"][i] for i in s["ids"]]}
-                      for s in answer["sentences"]],"review_note":answer["review_note"],
-            "status":"AI 작성·독립 AI 검증, 사람 미검수"})
+                      for s in answer["sentences"]],"review_note":public_review_note(answer["review_note"]),
+            "status":REFERENCE_STATUS})
     print("verified batch",groups[0]["info"]["family"],len(groups),flush=True)
 
 

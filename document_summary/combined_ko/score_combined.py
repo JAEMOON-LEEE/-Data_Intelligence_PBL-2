@@ -10,7 +10,7 @@ from collections import defaultdict
 from statistics import mean
 
 from evaluation_sources import BASE, FAMILIES, FILE_NAMES, HERE, WORK, digest, read_csv, write_csv
-from reference_review import reference_signature
+from reference_review import REFERENCE_STATUS, public_review_note, reference_signature
 sys.path.insert(0,str(BASE))
 from score import METRICS, make_scorer, self_check
 
@@ -18,7 +18,6 @@ METHODS={"TextRank":"textrank_summary","TextRank+MMR":"textrank_mmr_summary","Ko
 FLAGS=("unsupported","reversal","omission","repetition")
 METRIC_COLS=tuple(k+"_f1" for k in METRICS)
 OUT=WORK/"results"
-MODEL_IDS={"Codex GPT-6.2-Astra":"gpt-6.2-astra","Codex (GPT-6.2-Astra)":"gpt-6.2-astra"}
 
 
 def unique(rows,fields):
@@ -30,14 +29,21 @@ def unique(rows,fields):
     return found
 
 
+def public_reference_status(status):
+    # Older verified records include a second metadata label after a comma.
+    method = status.partition(",")[0].strip()
+    if method in ("AI 작성·AI 재검증", "AI 작성·독립 AI 검증", "AI 작성·AI 검토"):
+        return REFERENCE_STATUS
+    return status
+
+
 def load_reference(sample,old,old_audits):
     family=sample["family"]; key=sample["key"]; tag=sample["tag"]
     if family=="hospital" and sample["reused_v2"]=="1":
         prior=old[key,]; a=old_audits[key,]
         assert prior["source_review_ids_sha256"]==sample["input_ids_sha256"]==a["input_ids_sha256"]
         return {"reference_summary":prior["reference_summary"],"source_count":int(sample["input_review_count"]),
-                "inspected_reviews":int(sample["input_review_count"]),"model":prior["generator_model"],
-                "effort":prior["reasoning_effort"],"verification_label":prior["adjudicator"],"status":a["status"],
+                "inspected_reviews":int(sample["input_review_count"]),"status":a["status"],
                 "review_note":a["reason"],"claims":json.loads(a["claims_and_evidence"]),
                 "reference_origin":"v2_reused","input_ids_sha256":sample["input_ids_sha256"]}
     path=WORK/"validated"/(tag+".json")
@@ -98,15 +104,11 @@ def score_families(families,allow_partial):
             key=s["key"]
             ref=load_reference(s,old,old_au)
             if not ref: continue
-            author=ref["model"]
-            verifier=ref.get("verification_model",author if family!="hospital" else "")
             refs.append({"family":family,"key":key,"input_review_count":s["input_review_count"],
                          "input_ids_sha256":s["input_ids_sha256"],"reference_summary":ref["reference_summary"],
-                         "reference_origin":ref["reference_origin"],"authoring_model":MODEL_IDS.get(author,author),
-                         "verification_model":MODEL_IDS.get(verifier,verifier),
-                         "authoring_effort":ref.get("effort",""), "verification_label":ref.get("verification_label",""),
-                         "inspected_reviews":ref["inspected_reviews"],"verification":ref["status"],
-                         "review_note":ref["review_note"],"claims":json.dumps(ref["claims"],ensure_ascii=False)})
+                         "reference_origin":ref["reference_origin"],"inspected_reviews":ref["inspected_reviews"],
+                         "verification":public_reference_status(ref["status"]),"review_note":public_review_note(ref["review_note"]),
+                         "claims":json.dumps(ref["claims"],ensure_ascii=False)})
             if (key,) not in group_rows: continue
             pred=group_rows[key,]
             assert pred["source_review_ids_sha256"]==s["input_ids_sha256"]
@@ -138,7 +140,7 @@ def score_families(families,allow_partial):
                     assert evidence
                     row.update({f:int(judgment[f]) for f in FLAGS},audit_note=note,
                                uncertain=judgment.get("uncertain",""),
-                               evidence_review_ids=json.dumps(evidence,ensure_ascii=False),audit_status="AI 원문 대조·사람 미검수")
+                               evidence_review_ids=json.dumps(evidence,ensure_ascii=False),audit_status="AI 원문 대조")
                 else: row.update({f:"" for f in FLAGS},audit_note="",uncertain="",evidence_review_ids="",audit_status="대기")
                 results.append(row)
     audited=sum(r["audit_status"]!="대기" for r in results)

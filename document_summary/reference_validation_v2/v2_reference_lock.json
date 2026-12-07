@@ -1,7 +1,12 @@
 {
   "frozen_at": "2026-12-02T22:32:25+09:00",
-  "sha256": {
+  "frozen_sha256": {
     "ko": "0409a20aba160bf01962ef894875b0528e2122f2462f1dc1c35cdaece98b96eb",
     "en": "4012704261954600d8e03dd26cb62ecd59d3a7e749a11e7b289e7c936161ca5e"
+  },
+  "metadata_updated_on": "2026-12-07",
+  "sha256": {
+    "ko": "eab0a3079416e1b6ae8b6659b9b9defc28eee07134ffa2617be59dd01aa40560",
+    "en": "b1cc35df8c27f783a046c2fed286bdf51bff0f56c678697bcef3050a20e880c0"
   }
 }

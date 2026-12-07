@@ -78,7 +78,6 @@
     "overall_model_rows": 3
   },
   "event_spotchecks": {
-    "human_reviewed": false,
     "sample_kind": "희소·다빈도·0건·부분월·최근 6개월 목적 표본",
     "periods": [
       {
@@ -167,7 +166,6 @@
     ]
   },
   "procedure_spotchecks": {
-    "human_reviewed": false,
     "evidence_review": [
       {
         "key": "4092|가슴",
@@ -245,5 +243,5 @@
     "event": "4d5061a6d5e25283aa3ce062870f3bf66c281759f19343827c3c8acea3c7c10b",
     "hospital_procedure": "586ff7d47399ab3ce3590053a0da309b8e135db125730f5ac6884f8ff3d53b9f"
   },
-  "scope": "모집단·공개 결과·평가표 전수 자동 대조, 이벤트 6기간 별도 AI 원문 표본 대조, 사람 미검수"
+  "scope": "모집단·공개 결과·평가표 전수 자동 대조, 이벤트 6기간 별도 AI 원문 표본 대조"
 }

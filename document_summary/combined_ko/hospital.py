@@ -109,7 +109,7 @@ def prepare_translations(input_dir):
             require(reason, f"New marker discrepancy: {rid}")
             audit.append(dict(review_id=rid, hospital_id=src["hospital_id"], en_pii=source_marks,
                               ko_pii=translation_marks, ko_name=tr["text_ko"].count("[NAME]"),
-                              extra_masks=sum(masked.values()), ai_review=reason, human_review="미검수"))
+                              extra_masks=sum(masked.values()), ai_review=reason))
         record = {k: src.get(k, "") for k in prep.FIELDS}
         record.update(review_text=text, text_kind="ko_text", review_language="ko", source_language="en",
                       review_date=iso(src["review_date"]), event_mentioned=en["event_mentioned"].upper(),
@@ -377,7 +377,7 @@ def verify_evaluation_reuse():
               "maximum_absolute_rouge_difference": max_delta, "changed_evaluation_hospital": "14087",
               "locked_ko_reference_sha256": file_hash(ref_path), "original_audit_sha256": file_hash(audit_path),
               "new_hospital_result_sha256": file_hash(HOSPITALS), "checked_hospital_ids": sorted(unchanged, key=int),
-              "status": "AI 작성·AI 검토, 사람 미검수"}
+              "status": "AI 생성·AI 검증"}
     atomic_json(HERE / "evaluation" / "hospital_reuse_validation.json", result)
     print("Verified evaluation reuse:", len(unchanged), "hospitals,", len(seen), "outputs, max delta", max_delta)
 

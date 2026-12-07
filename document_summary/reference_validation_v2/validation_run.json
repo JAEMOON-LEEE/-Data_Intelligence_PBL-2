@@ -1,5 +1,5 @@
 {
-  "status": "AI 작성·AI 재검증, 사람 미검수",
+  "status": "AI 생성·AI 검증",
   "review_scope": {
     "ko": {
       "hospital_bundles": 50,
@@ -10,7 +10,7 @@
       "reviews": 61
     }
   },
-  "blinding": "A/B wrote independent source-only notes before receiving v1. Ratings, prior audit, model predictions and ROUGE were withheld from the reviewers. C adjudicated against the source.",
+  "blinding": "Independent notes on the source texts were recorded before the v1 summaries were examined. Ratings, prior audits, model predictions and ROUGE scores were withheld during verification. Final decisions were checked against the source texts.",
   "judgment_categories": {
     "keep": "그대로 채택",
     "style": "표현만 수정",
@@ -22,18 +22,22 @@
     "adjudication_lock": "2026-12-02T22:32:25+09:00",
     "v2_reference_lock": "2026-12-02T22:32:25+09:00"
   },
-  "initial_agreement": "Identical A and B decisions before adjudication / reviewed bundles, by language.",
+  "initial_agreement": "Matching initial decisions / reviewed bundles, by language.",
   "content_retention": "(Final keep + final style) / reviewed bundles, by language.",
   "methods_sources": [
     "https://proceedings.mlr.press/v97/chu19b/chu19b-supp.pdf",
     "https://aclanthology.org/2023.acl-long.473/"
   ],
+  "metadata_update": {
+    "date": "2026-12-07",
+    "source_commit": "f365d1d90efa6eda2b22db081e55d91fe7ee828b"
+  },
   "sha256": {
-    "reference_summaries_en.csv": "4012704261954600d8e03dd26cb62ecd59d3a7e749a11e7b289e7c936161ca5e",
-    "reference_summaries_ko.csv": "0409a20aba160bf01962ef894875b0528e2122f2462f1dc1c35cdaece98b96eb",
-    "v2_reference_lock.json": "05b174c1fe14f08b51daff4bf2a844876b087a5b16ec2576cc3395edc8645ed8",
-    "validation_audit_en.csv": "dc772d4dd3ce64a34a067dd6d5fca7af4ee2454a759cc426988cc65bfb391ce7",
-    "validation_audit_ko.csv": "c3f695a9ac3b9f149d96ff48001d3f4090ff50ca12ae6377127a67cf6ff87765",
+    "reference_summaries_en.csv": "b1cc35df8c27f783a046c2fed286bdf51bff0f56c678697bcef3050a20e880c0",
+    "reference_summaries_ko.csv": "eab0a3079416e1b6ae8b6659b9b9defc28eee07134ffa2617be59dd01aa40560",
+    "v2_reference_lock.json": "928020a8d0745ec3318772ff4fee8197ba5f78b59d33e548b76b22bab932e161",
+    "validation_audit_en.csv": "5b26f28b4e2cf6202a356c0246491e449ac73124ee788719172e20387b36e95a",
+    "validation_audit_ko.csv": "933e45529ef62bca24584e73bdff00ebc6cf88687258a3fef4a565384911eaf6",
     "validation_counts.csv": "8efe36bbe928a926ed3c0708183d43f9167e4d10dfdbf8d82b825caff14e7d48"
   }
 }

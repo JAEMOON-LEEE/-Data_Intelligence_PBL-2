@@ -296,7 +296,7 @@ def event_spotchecks():
         check(hashlib.sha256(row["review_kobart_summary"].encode()).hexdigest() == digest,
               f"Event prediction changed after the qualitative check; re-read sources for {key}")
         notes.append({"period":key, "evidence":json.loads(row["kobart_evidence"]), "ai_source_review":note})
-    return {"human_reviewed":False, "sample_kind":"희소·다빈도·0건·부분월·최근 6개월 목적 표본", "periods":notes}
+    return {"sample_kind":"희소·다빈도·0건·부분월·최근 6개월 목적 표본", "periods":notes}
 
 
 def verify_candidates(families=None):
@@ -370,7 +370,7 @@ def procedure_spotchecks():
             notes.append({"key":key,"review_id":rid,"sentence_index":index,"source_sha256":hashlib.sha256(text.encode()).hexdigest(),
                           "eligible_after_review":is_candidate,
                           "present_in_current_model_evidence":used,"ai_source_review":note})
-    return {"human_reviewed":False,"evidence_review":notes,
+    return {"evidence_review":notes,
             "interpretation":"호평 근거에는 원한 시술 결과와 실제 경험을 구별한다. 비부정률에는 중립이 포함되며 객관적 시술 성과로 해석할 수 없다."}
 
 
@@ -508,7 +508,7 @@ def main():
             check(v["rows"] == COUNTS[f] and v["verified_model_sentence_refs"], f"Sentence comparison {f}")
         check(set(evidence) == set(NAMES)-{"hospital"}, "Incomplete source sentence audit")
         result["output_sha256"] = {f:file_sha(HERE/"results"/("summary_"+name+".csv")) for f,name in NAMES.items()}
-        result["scope"] = "모집단·공개 결과·평가표 전수 자동 대조, 이벤트 6기간 별도 AI 원문 표본 대조, 사람 미검수"
+        result["scope"] = "모집단·공개 결과·평가표 전수 자동 대조, 이벤트 6기간 별도 AI 원문 표본 대조"
         write_report(HERE/"release_checks.json", result)
     print(json.dumps(result, ensure_ascii=False), flush=True)
 
