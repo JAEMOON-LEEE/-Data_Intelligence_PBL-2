@@ -2,17 +2,20 @@
 rem Emotion Intelligence Dashboard launcher
 cd /d "%~dp0"
 
-set "PY=%LOCALAPPDATA%\Programs\Python\Python314\python.exe"
-if not exist "%PY%" set "PY=python"
-
-"%PY%" -c "import streamlit" 2>nul
-if errorlevel 1 (
-    echo [ERROR] streamlit is not installed for %PY%
-    echo Run: "%PY%" -m pip install -r sentiment\requirements.txt
-    pause
-    exit /b 1
+if exist ".venv\Scripts\python.exe" (
+    ".venv\Scripts\python.exe" -c "import streamlit" 2>nul
+    if errorlevel 1 goto install
+    ".venv\Scripts\python.exe" -m streamlit run dashboard\app.py %*
+) else (
+    py -3.13 -c "import streamlit" 2>nul
+    if errorlevel 1 goto install
+    py -3.13 -m streamlit run dashboard\app.py %*
 )
+exit /b %errorlevel%
 
-echo Starting dashboard... (close this window or press Ctrl+C to stop)
-"%PY%" -m streamlit run dashboard\app.py
+:install
+echo [ERROR] Install the project dependencies with Python 3.13 first:
+echo   py -3.13 -m venv .venv
+echo   .venv\Scripts\python.exe -m pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
 pause
+exit /b 1

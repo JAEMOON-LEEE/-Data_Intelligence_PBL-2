@@ -1,6 +1,6 @@
 # 번역 리뷰를 반영한 성형외과·피부과 요약
 
-**대시보드에 연결하는 한국어 통합 요약 6종의 최종 모델은 TextRank+MMR이다.** 아래 여섯 결과 CSV에서 표시할 문구는 모두 `textrank_mmr_summary`에 있다. 근거 리뷰 ID와 문장 순번은 병원 전체 파일의 `textrank_mmr_review_id_sentence_index`, 나머지 다섯 파일의 `textrank_mmr_evidence`에서 확인할 수 있다.
+**한국어 통합 요약 6종의 최종 모델은 TextRank+MMR이다.** 요약 CSV의 표시 문구는 `textrank_mmr_summary`에 있다. 근거 리뷰 ID와 문장 순번은 병원 전체 파일의 `textrank_mmr_review_id_sentence_index`, 나머지 통합 요약과 혜택별 요약의 `textrank_mmr_evidence`에서 확인할 수 있다.
 
 화면에는 `textrank_mmr_summary`에 내용이 있는 행을 표시한다. CSV의 `default_model`은 결과 파일 생성 당시 설정이다. 빈 요약의 사유는 `summary_status`에서 확인한다.
 
@@ -17,8 +17,7 @@
 | 부위별 병원 | [병원 전체](results/summary_hospital.csv), [병원×시술 호평](results/summary_hospital_procedure.csv) | 전체 소개는 `hospital_id`, 시술별 순위와 호평은 [병원×시술 집계](aggregates/hospital_procedure.csv)의 `key`로 연결한다. 순위 옆에 시술 리뷰 수와 비부정 건수를 함께 표시한다. |
 | 지역별 특화 | [지역 전체](results/summary_region.csv), [지역×대표 시술 호평](results/summary_region_procedure.csv) | [지역별 전체 집계](aggregates/region.csv)와 [대표 시술 집계](aggregates/regional_procedure.csv)를 각 파일의 `key`로 연결한다. [전국 대비 지역 시술 비중](aggregates/specialization_by_procedure.csv)은 `region_path`, `dept_scope`, `procedure`로 조회한다. |
 | 지역별 부정률 | [최근 6개월 지역 불만](results/summary_region_negative.csv) | [부정률 집계](aggregates/negative.csv)의 `key`로 연결한다. 분모는 해당 지역·진료과·기간에 기존 감성 판정이 있는 한국어 리뷰 수다. 2026년 6월 1일부터 11월 30일까지 작성한 리뷰를 사용했다. |
-| 추이·이벤트 | [이벤트 리뷰 요약](results/summary_event.csv) | [이벤트 집계](aggregates/event.csv)의 `key`로 연결한다. 추세선에는 `period_kind=month`의 `event_reviews`를 사용한다. `six_complete_months`는 최근 6개월 설명 카드에만 사용한다. |
-| 추이·이벤트 | [혜택별 요약](results/summary_event_benefit.csv) | 전체 기간 한국어 리뷰에서 실제로 받은 혜택 7종을 집계했다. 카드에는 `benefit_type`, `review_count`, `textrank_mmr_summary`를 사용한다. 각 모델의 두 문장에는 리뷰 ID와 0부터 시작하는 원문 문장 번호가 순서대로 연결된다. |
+| 추이·이벤트 | [혜택별 요약](results/summary_event_benefit.csv) | 화면은 `benefit_type`으로 실제로 받은 혜택 7종의 요약을 선택한다. 월별 부정률은 `data/processed/agg_dept_month.parquet`와 `agg_proc_month.parquet`, 월별 혜택 건수는 `events_month.parquet`에서 읽는다. 진료과별 최고·최저 부정률은 [추이 주석 CSV](results/summary_trend_annotations.csv)를 사용한다. |
 
 지도 경계는 [주소와 행정구역 코드 대응표](aggregates/region_boundary_crosswalk.csv)의 2018년 코드로 연결한다. 자료에 나타난 서로 다른 지역 경로는 209개다. 시·도 15개, 시 71개, 군 16개, 구 107개에 해당한다. 12개 경로는 한 지역에 여러 옛 경계 코드가 대응한다. 예를 들어 창원시는 5개 하위 경계로 나뉜다. 같은 지역의 수치를 이 경계마다 표시한 뒤 다시 합산하면 리뷰 수가 부풀려진다. 총계를 구할 때는 행정구역 수준과 진료과 범위 하나를 선택하고, 지역 키별로 한 번만 집계한다.
 
@@ -47,9 +46,9 @@
 
 병원 전체는 본문 리뷰 2건 이상인 4,032곳이다. 이전 결과의 입력과 본문이 같은 3,836곳은 결과를 재사용했다. 번역문이 추가된 기존 194곳과 새로 기준을 충족한 2곳에는 세 모델을 다시 실행했다. 병원 요약은 최대 두 문장이다.
 
-지역 특화도는 해당 진료과에서 **지역의 시술 언급 비중을 같은 진료과 전국 비중으로 나눈 값**이다. 각각의 분모는 시술 태그가 있는 비부정 리뷰 수다. 시술별 병원 순위는 해당 시술 리뷰 5건 이상을 대상으로 비부정률의 95% 윌슨 신뢰구간 하한을 사용했다. 두 값은 수집된 리뷰의 분포를 나타낸다. 같은 시술을 언급하고 명시적으로 호평하는 근거 문장이 있을 때 요약을 제공한다. 한 건의 방문이나 상담 경험을 병원의 임상 성과로 일반화하지 않도록 근거 건수와 함께 읽는다.
+지역 특화도는 해당 진료과에서 **지역의 시술 언급 비중을 같은 진료과 전국 비중으로 나눈 값**이다. 각각의 분모는 시술 태그가 있는 비부정 리뷰 수다. 통합 병원×시술 집계는 시술 리뷰 5건 이상을 대상으로 비부정률의 95% 윌슨 신뢰구간 하한을 계산했다. 현재 대시보드 순위는 별도 공개 집계 `data/processed/agg_hosp_proc.parquet`에서 해당 시술 리뷰 10건 이상인 병원을 보여 준다. 두 값은 수집된 리뷰의 분포를 나타낸다. 같은 시술을 언급하고 명시적으로 호평하는 근거 문장이 있을 때 요약을 제공한다. 한 건의 방문이나 상담 경험을 병원의 임상 성과로 일반화하지 않도록 근거 건수와 함께 읽는다.
 
-이벤트는 작성일 기준 고유 리뷰 수다. 긍정·중립·부정을 모두 포함하며 한 리뷰 안의 여러 언급은 한 건이다. 월별 합계는 2,225건이고 기타 1,421건, 할인 438건, 프로모션 366건이다. 최근 완료된 6개월의 1,797건은 이 월별 합계에 포함된다. 자료가 없는 달은 0건, 마지막 미완료 월은 `partial_month`로 표시한다. 후기에는 다른 달 행사, 다른 병원의 행사, 할인 요청이 거절된 경험도 등장한다. 이 때문에 차트 이름은 **월별 이벤트 언급 리뷰 수**로 한다.
+[이벤트 리뷰 요약](results/summary_event.csv)과 [이벤트 집계](aggregates/event.csv)는 이벤트를 언급한 리뷰를 대상으로 한 이전 분석 결과다. 감성과 관계없이 고유 리뷰 ID로 집계했다. 187개월의 월별 합계는 2,225건(기타 1,421건, 할인 438건, 프로모션 366건)이며, 이 가운데 최근 완료 6개월은 1,797건이다. 현재 대시보드는 실제로 받은 혜택 7종의 건수와 별도 혜택 요약을 표시한다. 하나의 리뷰가 여러 혜택을 받았으면 유형별 집계에 각각 포함된다.
 
 ## 원문과 평가를 확인하는 법
 
@@ -70,18 +69,16 @@ TextRank+MMR은 전체 ROUGE-Lsum이 **0.2608**로 가장 높았다. 평가 표�
 
 ## 클론 후 평가 재현
 
-Python 3.13을 사용하는 프로젝트 루트에서 실행한다. 저장소의 요약·참조 CSV로 230개 표본의 ROUGE 690건을 재계산하고, 고정된 AI 오류 판정으로 유형별·전체 오류 수치를 다시 집계한다. 파일을 읽어서 기존 결과와 대조한다.
+[루트 README의 설치 절차](../../README.md#설치)로 Python 3.13 통합 환경을 준비한다. 저장소 루트에서 공개 요약·참조 CSV 230개 묶음의 ROUGE 점수 690개와 고정 AI 오류 판정을 다시 집계해 기존 결과와 대조한다.
 
 ```powershell
-py -3.13 -m venv document_summary/.venv
-$python = "document_summary/.venv/Scripts/python.exe"
-& $python -m pip install -r document_summary/requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
+$python = "./.venv/Scripts/python.exe"
 & $python document_summary/combined_ko/score_combined.py --verify-published
 ```
 
 ## 팀 입력으로 요약·집계 재생성
 
-- `$inputDir`에 `raw.csv`, `preprocessed_ko.csv`, `preprocessed_en.csv`, `preprocessed_en_ko.csv`를 준비한다. 원본 입력의 SHA-256과 모집단은 [입력 기록](corpus_manifest.json)에 있다.
+- 아래 명령은 **기존 실험의 고정 입력**을 대상으로 한다. `$inputDir`에는 `raw.csv`, `preprocessed_ko.csv`, `preprocessed_en.csv`, `preprocessed_en_ko.csv`를 둔다. 한국어 입력으로는 이전 15열 스키마와 이벤트 분류(기타·할인·프로모션)를 쓴 CSV가 필요하다. [입력 기록](corpus_manifest.json)의 SHA-256으로 파일을 확인한다. 현재 한국어 전처리기의 23열 출력으로 이 명령을 실행하면 추가 혜택 열에서 CSV 쓰기 오류가 발생한다. 현재 전처리본은 [병원별 요약 명령](../README.md#실행)의 입력으로 사용할 수 있다.
 - 집계는 원래 사용한 팀 저장소 커밋 `1c29291c8c8008cccde03533b13b03d48a6e0c8e`의 감성 예측과 시술 사전을 사용한다. 최신 팀 브랜치의 감성 결과와 시술 사전은 이후에 갱신됐다. 아래처럼 커밋을 별도 작업 트리로 꺼내 사용한다. `koelectra_all.parquet`의 SHA-256은 `4bcce5b7f56dcee4c253409a222f8e9bf9966bb73dfd27b4fa84702a3b241b19`다.
 - 한국어 생성에는 리뷰로 미세조정한 `dnrso/koBART_Sum_Review_finetuning`의 고정 리비전 `9e4d718867a56d1b7fbe2d7d441a343b4e06ae72`를 사용한다. 이전 병원 결과는 상위 폴더의 기존 `summary_ko.csv`와 [병원 근거 ID·해시](baseline_kobart_evidence.csv)를 사용한다.
 

@@ -1,67 +1,49 @@
 # 감성 분석 · 시각화/대시보드 파트 (PBL 모듈 #2)
 
-리뷰드 **성형외과·피부과 리뷰**(raw 143,845건, 한국어 전처리본 139,258건)로
-**이름 마스킹 → 약한 라벨·분할 → 감성 모델 비교 → 최종 모델 선정 → 전체 리뷰 감성 점수 → 지역·시술 집계 → Streamlit 대시보드**까지 수행한다.
+리뷰드 성형외과·피부과 리뷰에서 이름 마스킹, 약한 학습 라벨·분할, 감성 모델 비교, 전체 판정과 대시보드 집계를 수행합니다. 최종 KoELECTRA는 **긍정·부정 이진 판정**을 사용합니다. 영어 원문에 대한 VADER·Twitter-RoBERTa 비교는 `en_sentiment_eval.ipynb`에 있습니다.
 
-- 감성 모델은 성형외과·피부과를 **합쳐서 학습**한다 (성형외과만으로는 부정 리뷰가 701건뿐)
-- 대시보드 4개 탭의 최종 요약 모델은 **TextRank+MMR**이다. 병원·지역·시술·불만·이벤트 요약은 통합 결과 CSV의 `textrank_mmr_summary` 열에서 읽는다. [탭별 요약 파일과 모델 선정 근거](../document_summary/combined_ko/README.md)
-- 이전 탭별 요약 실험은 `05_summaries.py`에서 재현한다. 기본 설정은 수정 KoBART(`FocusDecoder`)이며, 지역 묶음에는 TextRank 중요도 상위 리뷰 40건을 입력했다. 병원별 요약은 `document_summary/results/summary_ko.csv`의 `review_kobart_summary`를 사용했다. 실험 코드의 이름 마스킹과 개인정보 표시 문장 제외 기준은 스크립트에서 확인할 수 있다.
-- 대시보드 탭 (문제지 분석 수준에 맞춤): ① 부위별 병원(매장 수준: 병원×시술 리뷰 만족도 순위 + 병원 요약) ② 지역 특화(브랜드 수준: 지역별 시술 호감 분포, 진료과 버튼) ③ 지역 부정률(지자체 수준: 감성 지도 + 핵심 불만 요약) ④ 추이·이벤트(시간·이벤트 주석 추세 그래프 + 이벤트 불만 요약)
-- 부위별 병원 순위: 그 병원에서 그 시술을 언급한 리뷰가 10건 이상인 병원만, 긍정률 95% 신뢰구간 하한(Wilson)으로 순위를 매긴다 (`procedures.hospital_ranking`). 리뷰 98%가 긍정이라 부정률 순으로는 0% 동점이 많고, 몇 건뿐인 100% 가 1위가 되는 것을 막기 위함. 리뷰 반응 기준이며 의료 실력 평가가 아니다
-- 시술 특화도·순위는 성형외과·피부과를 **각각 따로** 계산한다. 두 진료과는 다루는 시술이 달라(피부과: 피부/레이저·필러/보톡스·리프팅 위주, 코 0.3%·가슴 0%) 합치면 지역의 진료과 비중이 특화도를 왜곡한다. 진료과 안에서 전국 언급 비중이 2% 미만인 시술은 몇 건만으로 배수가 폭발해 제외한다 (`procedures.MIN_SHARE`)
-- 영어 리뷰 233건은 번역(`preprocessed_en_ko.csv` 의 `text_ko`)해서 한국어 리뷰와 함께 쓴다 (12/3 팀 결정). `collection_preprocessing/merge_translated_en.py` 가 번역문에 한국어 전처리(정규화·개인정보 가림·이벤트·Kiwi 형태소)를 적용해 `preprocessed_ko_translated.csv` 를 만들고, 01·04·05 단계가 이 파일을 `preprocessed_ko.csv` 뒤에 붙여 쓴다. 감성은 같은 KoELECTRA 로 판정 (전체 139,042건)
-- KoELECTRA 는 12/3 Colab 에서 같은 분할·시드로 다시 학습했고, 검증·테스트 확률이 기존과 소수점까지 같아(최대 차이 0.0) 비교표·최종 선정은 그대로다. 학습된 모델은 이제 노트북이 zip 으로 내려받게 했으니 `sentiment/out/koelectra/` 에 풀어 두면 04 단계가 새 리뷰만 점수 매긴다
-- 지역별 시술 특화 분석은 **성형외과 리뷰만** 쓴다 (`04_score_and_aggregate.py` 에서 진료과로 거름)
-- 시술 특화도는 **긍정 리뷰만으로** 계산한다: 지역 긍정 시술 리뷰 중 그 시술 언급 비중 ÷ 전국 긍정 시술 리뷰 중 비중. 언급 빈도만 보면 불만이 많은 시술도 '특화'로 잡히기 때문. 예전 빈도 기준 값은 `spec_all` 열에 비교용으로 남긴다 (12/3 기준 16개 시도 대표 시술은 두 방식이 같음)
+## 설치와 공개 대시보드
 
-## 폴더 구조
-
-```
-PBL#2/
-├─ raw.csv, preprocessed_ko.csv          # 팀 공용 입력 (수집·전처리 담당 산출물)
-├─ data/
-│  ├─ external/                          # KNU 감성사전, 행정구역 GeoJSON (출처: data/metadata_external.csv)
-│  ├─ labeling/                          # 사람 라벨 표본·라벨 (리뷰 원문 포함 → 공개 저장소 제외)
-│  └─ processed/                         # 대시보드 입력 (04 스크립트 산출물)
-├─ sentiment/
-│  ├─ 01_mask_tokens.py                  # [1] 의료진·직원 이름 [이름]으로 가림 → tokens.parquet, text_masked.parquet
-│  ├─ 02_make_split.py                   # [2] 약한 라벨(AI 점수) + 토큰열 중복 제거 + 80/10/10 층화 분할
-│  ├─ 03_make_label_sample.py            # [3] test셋에서 사람 라벨 표본 400건 추출 (한 번만)
-│  ├─ sentiment_comparison.ipynb         # ★ 메인: KNU vs TF-IDF+LR vs 큰 모델 대표, 오류·편향 분석, 선정
-│  ├─ sentiment_koelectra.ipynb          # 큰 모델 후보 ① (GPU)
-│  ├─ sentiment_kobert.ipynb             # 큰 모델 후보 ② (GPU)
-│  ├─ 04_score_and_aggregate.py          # [4] 최종 모델로 전체 리뷰 점수 + 대시보드 집계
-│  ├─ 05_summaries.py                    # [5] 탭별 요약문(TextRank+MMR) + 추이 탭 변화 지도 집계
-│  ├─ mask_names.py                      # 이름 마스킹 규칙
-│  ├─ procedures.py                      # 시술 키워드 사전·태깅·특화도
-│  ├─ geo.py / features.py               # 주소→시군구 / 1~2gram 함수
-│  └─ out/                               # 분할·예측·결과표·모델
-└─ dashboard/app.py
-```
-
-## 실행 순서 (sentiment 폴더에서)
+Python 3.13 가상환경과 [루트 requirements.txt](../requirements.txt)를 사용합니다. [루트 README의 설치 절차](../README.md#설치)를 마친 뒤 저장소 루트에서 실행합니다.
 
 ```powershell
-pip install -r requirements.txt                 # GPU torch 설치법은 파일 안 주석 참고
-python 01_mask_tokens.py                        # 이름 마스킹 + 토큰 (~1분)
-python 02_make_split.py                         # 라벨·중복 제거·분할 + out/split_log.json (단계별 건수)
-# python 03_make_label_sample.py                # 표본은 이미 뽑아 라벨링 시트로 옮김 → 다시 실행하지 않음
-# 노트북
-#   1) sentiment_comparison.ipynb 0~4번      (KNU, LR — CPU 1분 이내)
-#   2) sentiment_koelectra.ipynb             → out/probs/3_koelectra.npz, out/koelectra/   (GPU)
-#   3) sentiment_kobert.ipynb                → out/probs/4_kobert.npz,  out/kobert/        (GPU)
-#   4) 라벨링 시트 '라벨링' 탭을 CSV로 내려받아 ../data/labeling/human_labels.csv 로 저장
-#   5) sentiment_comparison.ipynb 6번부터    → out/final_model.json (선정 결과)
-python 04_score_and_aggregate.py                # final_model.json의 모델로 점수·집계 (큰 모델이면 GPU)
-python ../document_summary/summary.py prepare ko  # 수정 KoBART 모델 받기 (처음 한 번, 인터넷 필요)
-python 05_summaries.py                          # 이전 실험의 요약 재생성(기본값: 수정 KoBART) 및 기간별 집계
-# python 05_summaries.py --model textrank       # 모델 없이 TextRank+MMR 로 대신 만들기 (~30초)
-cd ..
-streamlit run dashboard/app.py
+$python = "./.venv/Scripts/python.exe"
+& $python -m streamlit run dashboard/app.py
 ```
 
-Colab에서 큰 모델을 돌릴 때는 `out/split_ids.parquet`, `out/text_masked.parquet` 두 파일만 올리면 된다.
-모든 난수는 `seed=42`이고, 세 노트북이 같은 `split_ids.parquet`를 읽어 **동일 평가 데이터**가 보장된다.
+대시보드는 공개된 `data/processed/`의 집계와 `document_summary/combined_ko/results/`의 TextRank+MMR 요약을 읽습니다. 추이·이벤트 탭은 작성월별 부정률, 받은 혜택 7종의 건수, 혜택별 리뷰 요약을 보여 줍니다. 시술 특화도는 성형외과와 피부과를 나누어 계산합니다. 병원 순위는 해당 시술 리뷰가 10건 이상인 병원을 대상으로, 긍정률의 95% 윌슨 신뢰구간 하한으로 계산합니다. [탭별 결과와 요약 연결](../document_summary/combined_ko/README.md)
+
+## 팀 입력으로 감성분석 재실행
+
+| 위치 | 준비할 파일 |
+|---|---|
+| 저장소 루트 | `raw.csv`, `preprocessed_ko.csv` |
+| 저장소 루트의 영어 번역 단계 | `preprocessed_en_ko.csv` (영어 정제 리뷰와 한국어 `text_ko` 번역문). 병합한 팀 입력 `preprocessed_ko_translated.csv`가 있으면 바로 사용 가능 |
+| `data/labeling/` | `human_labels.csv`, `disagree_labels.csv` (정답 평가·동점 판정) |
+| `sentiment/out/koelectra/` | 재사용할 감성 확률이 없는 새 리뷰를 판정할 때 학습된 모델과 토크나이저 |
+
+수집·전처리 스크립트의 기본 출력은 `collection_preprocessing/`에 있습니다. 감성분석을 재실행할 때는 위 표의 위치에 팀 입력을 준비합니다. 새로 수집한 데이터는 고정 분할과 공개된 평가지표의 모집단과 달라질 수 있습니다.
+
+```powershell
+$python = "./.venv/Scripts/python.exe"
+# 루트에 raw.csv와 preprocessed_en_ko.csv가 있을 때 번역본을 한국어 분석 형식으로 변환
+& $python collection_preprocessing/merge_translated_en.py
+& $python sentiment/01_mask_tokens.py
+& $python sentiment/02_make_split.py
+```
+
+번역 병합 스크립트는 제공된 번역문을 정규화·마스킹하고 Kiwi 형태소 열을 붙입니다. 기존 연구에서는 영어 번역 233건에 한국어 본문 138,809건을 합쳐 KoELECTRA로 판정했습니다. 번역 입력에는 이전 이벤트 분류가 들어 있으므로, 대시보드에서 실제로 받은 혜택 7종의 집계에는 한국어 원문 리뷰를 사용합니다.
+
+노트북 작업 디렉터리는 `sentiment/`, 커널은 루트의 `.venv`입니다.
+
+1. `sentiment_comparison.ipynb` 앞부분에서 KNU와 TF-IDF+LR을 실행합니다.
+2. `sentiment_koelectra.ipynb`와 `sentiment_kobert.ipynb`로 사전학습 모델을 비교합니다. 제출 실험은 Colab GPU를 사용했습니다. Colab에는 `out/split_ids.parquet`, `out/text_masked.parquet`가 필요하며, 다운로드한 모델 ZIP은 `sentiment/out/koelectra/` 등에 풉니다.
+3. 팀 라벨 파일을 준비한 뒤 비교 노트북의 평가·선정 부분을 실행합니다. `03_make_label_sample.py`는 평가 표본을 새로 추출할 때 사용합니다. 기존 평가를 재현할 때는 제출에 사용한 분할과 표본을 사용합니다.
+4. 저장소 루트에서 `& $python sentiment/04_score_and_aggregate.py`를 실행해 전체 감성 점수와 대시보드 집계를 생성합니다. 제출 결과에는 재사용할 감성 확률 `sentiment/out/koelectra_all.parquet`가 포함돼 있습니다.
+
+파인튜닝은 GPU 환경을 전제로 합니다. 로컬 CUDA로 학습하는 경우에는 GPU와 드라이버에 맞는 PyTorch 빌드를 같은 가상환경에 설치하고 `torch.cuda.is_available()`을 확인합니다.
+
+`05_summaries.py`는 이전 탭별 요약 실험입니다. 당시 `data/processed/review_sentiment.parquet`, 마스킹 본문과 전처리본을 입력으로 사용하며 기본 KoBART 모델은 `& $python document_summary/summary.py prepare ko`로 준비합니다. 현재 통합 요약의 재현 경로는 [통합 요약 README](../document_summary/combined_ko/README.md)에 있습니다.
 
 ## 평가 설계 (데이터를 보기 전에 정함)
 
@@ -86,7 +68,7 @@ Colab에서 큰 모델을 돌릴 때는 `out/split_ids.parquet`, `out/text_maske
 | raw | 143,845 (성형외과 30,034 / 피부과 113,811) |
 | 이름 마스킹 | 리뷰 3,524건에서 이름 4,118개 가림 |
 | 전처리본 | 139,258 |
-| 중립(4.0~4.5) 제외 | −2,524 |
+| 중간 점수 구간(4.0 이상, 4.5 미만) 제외 | −2,524 |
 | 토큰 없는 리뷰 제외 (이모지만 등) | −450 |
 | 라벨 충돌 토큰열 제외 ('최악' 한 단어) | 1종 |
 | 토큰열 중복 제거 후 | 115,561 (부정 8,484) |

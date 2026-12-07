@@ -41,8 +41,9 @@
 - [한국어 병원별 검증 기록](validation_audit_ko.csv) · [영어 병원별 검증 기록](validation_audit_en.csv)
 - [검증 건수와 일치율](validation_counts.csv) · [검증 실행 정보](validation_run.json) · [v2 고정 해시](v2_reference_lock.json)
 
-`document_summary` 폴더에서 아래 명령을 실행하면 저장된 v2와 검증 기록의 해시, 병원·리뷰 건수, 판정 일치율을 다시 대조할 수 있다.
+[루트 README의 설치 절차](../../README.md#설치)로 통합 환경을 준비하고, 저장소 루트에서 다음을 실행한다. 저장된 v2와 검증 기록의 해시, 병원·리뷰 건수, 판정 일치율을 대조한다.
 
-```sh
-python summary.py verify-references
+```powershell
+$python = "./.venv/Scripts/python.exe"
+& $python document_summary/summary.py verify-references
 ```

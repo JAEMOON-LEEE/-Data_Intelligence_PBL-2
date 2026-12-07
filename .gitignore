@@ -7,6 +7,9 @@ preprocessed_en_ko*.csv
 preprocessed_ko_translated.csv
 old_ko_fingerprint.parquet
 preprocess_log.jsonl
+preprocess_ko_log.jsonl
+preprocess_en_log.jsonl
+preprocess_emoji_log.jsonl
 data/labeling/
 data/processed/review_sentiment.parquet
 sentiment/out/tokens.parquet
@@ -23,6 +26,8 @@ sentiment/out/koelectra_model/
 *.pt
 
 # 실행 기록·환경
+.venv/
+run_outputs/
 *.log
 __pycache__/
 .ipynb_checkpoints/

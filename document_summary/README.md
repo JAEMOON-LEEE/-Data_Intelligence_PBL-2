@@ -32,23 +32,23 @@ PyTorch 가중치는 준비 명령이 Hugging Face에서 내려받고 SHA-256 �
 
 ## 실행
 
-Python 3.13 환경에서 이 폴더로 이동한 뒤 실행한다.
+[루트 README의 설치 절차](../README.md#설치)로 Python 3.13 통합 환경을 준비합니다. 아래 명령은 PowerShell의 저장소 루트에서 실행합니다.
 
-~~~sh
-python -m pip install -r requirements.txt
-python summary.py verify-references
-python summary.py evaluate --output-dir run_outputs/evaluation
-~~~
+```powershell
+$python = "./.venv/Scripts/python.exe"
+& $python document_summary/summary.py verify-references
+& $python document_summary/summary.py evaluate --output-dir run_outputs/evaluation
+```
 
-`verify-references`는 두 참조 요약의 SHA-256과 검증 기록, 병원·리뷰 건수, 판정 일치율을 대조한다. `evaluate`는 동봉한 최종 요약과 고정 참조로 병원·모델별 ROUGE 222건을 다시 계산한다. 한국어는 Kiwi 형태소, 영어는 ROUGE 기본 토큰화와 어간 추출을 적용하며 Lsum은 줄바꿈을 문장 경계로 사용한다. 오류판정은 기존 AI 원문 대조 기록이다. 참조와 오류판정 모두 **사람 미검수** 상태다.
+`verify-references`는 두 참조 요약의 SHA-256과 검증 기록, 병원·리뷰 건수, 판정 일치율을 대조합니다. `evaluate`는 공개된 최종 요약과 고정 참조로 병원·모델별 ROUGE 점수 222개를 다시 계산합니다. 한국어는 Kiwi 형태소, 영어는 ROUGE 기본 토큰화·어간 추출을 적용하고 Lsum은 줄바꿈으로 문장 경계를 구분합니다. 기존 AI 원문 대조 판정을 재사용하며, 참조 요약과 오류판정은 사람 미검수 상태입니다.
 
-직접 요약하려면 수집 및 전처리가 끝난 로컬 CSV 경로를 지정한다. 처음 실행할 때 모델을 준비하며, `prepare`로 두 모델을 먼저 받을 수도 있다.
+직접 요약할 때는 로컬 전처리 CSV 경로를 지정합니다. 생성 모델은 처음 사용할 때 준비하며, `prepare`로 두 모델을 먼저 받을 수도 있습니다.
 
-~~~sh
-python summary.py prepare both
-python summary.py summarize ko --input /path/to/preprocessed_ko.csv --output run_outputs/summary_ko.csv
-python summary.py summarize en --input /path/to/preprocessed_en.csv --output run_outputs/summary_en.csv
-~~~
+```powershell
+& $python document_summary/summary.py prepare both
+& $python document_summary/summary.py summarize ko --input collection_preprocessing/preprocessed_ko.csv --output run_outputs/summary_ko.csv
+& $python document_summary/summary.py summarize en --input collection_preprocessing/preprocessed_en.csv --output run_outputs/summary_en.csv
+```
 
 한국어는 `text_kind=ko_text`의 `review_text`, `morphs_by_sentence`, `content_tokens_by_sentence`를, 영어는 `text_model`을 사용한다. 병원마다 리뷰가 2건 이상이어야 하며, `review_id` 순으로 정렬한다. 특정 병원 1곳은 `--hospital-id`, 빠른 시험 실행은 `--limit`으로 지정한다. 새 요약과 새 평가표는 지정한 결과 경로에 저장된다.
 

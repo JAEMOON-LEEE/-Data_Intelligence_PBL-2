@@ -1,8 +1,37 @@
+# Python 3.13. Install from the repository root.
+# Review collection and preprocessing
+playwright==1.65.2
+lingua-language-detector==2.2.0
+regex==2026.11.30
 kiwipiepy==0.25.1
 kiwipiepy_model==0.25.0
-lingua-language-detector==2.2.0
-numpy==2.5.5
-playwright==1.65.2
-regex==2026.11.30
 spacy==3.8.18
 en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl#sha256=1932429db727d4bff3deed6b34cfc05df17794f4a52eeb26cf8928f7c1a0fb85
+
+# Data processing, statistics and notebook execution
+numpy==2.5.5
+pandas==3.0.3
+pyarrow==23.0.1
+duckdb==2.0.1
+scipy==1.18.1
+statsmodels==0.15.0
+scikit-learn==1.9.0
+joblib==1.5.3
+tabulate==0.10.0
+matplotlib==3.11.2
+ipykernel==7.4.0
+
+# Sentiment models, review summarization and evaluation
+torch==2.15.0
+transformers==4.57.6
+accelerate==1.16.0
+huggingface-hub==0.36.2
+tokenizers==0.22.2
+sentencepiece==0.2.3
+vaderSentiment==3.3.2
+ctranslate2==4.9.1
+rouge-score==0.1.2
+
+# Dashboard
+streamlit==1.58.0
+plotly==6.7.0
