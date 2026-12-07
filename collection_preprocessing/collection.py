@@ -32,6 +32,7 @@ KST = timezone(timedelta(hours=9))
 NULL = "NULL"
 RAW_LANGUAGES = frozenset(('ko', 'en', 'ja', 'zh', 'other', 'emoji', 'unknown'))
 MAX_REVIEWS = 40
+MIN_ACTION_INTERVAL = 3.0
 FIELDS = (
     "review_id", "review_text", "review_ai_score", "review_date", "review_language",
     "hospital_id", "hospital_name", "department", "address",
@@ -1060,14 +1061,14 @@ def main():
     mode.add_argument('--verify', action='store_true', help='CSV와 체크포인트를 다시 읽어 전국 완료 여부 검증')
     mode.add_argument('--fill-language', action='store_true', help='저장된 리뷰의 언어를 로컬에서 판별해 CSV에 기록')
     parser.add_argument('--channel', default='msedge', help='설치된 Chromium 브라우저 채널')
-    parser.add_argument('--interval', type=float, default=1.08, help='페이지 이동·더보기 클릭 사이 최소 초')
+    parser.add_argument('--interval', type=float, default=MIN_ACTION_INTERVAL, help=f'페이지 이동·더보기 클릭 사이 간격(기본값·하한 {MIN_ACTION_INTERVAL:g}초)')
     parser.add_argument(
         '--local-use-confirmed', action='store_true',
         help='개인정보가 포함될 수 있는 공개 원문 일괄 수집과 로컬 저장의 이용 범위를 확인한 경우에만 지정',
     )
     args = parser.parse_args()
-    if not 1.08 <= args.interval < float('inf'):
-        parser.error('--interval은 1.08초 이상 유한한 값이어야 합니다')
+    if not MIN_ACTION_INTERVAL <= args.interval < float('inf'):
+        parser.error(f'--interval은 {MIN_ACTION_INTERVAL:g}초 이상 유한한 값이어야 합니다')
     if not (args.preflight_only or args.verify or args.fill_language or args.local_use_confirmed):
         parser.error('원문 일괄 수집 및 로컬 저장의 이용 범위를 확인한 경우에만 --local-use-confirmed를 지정하세요')
     logging.Formatter.converter = staticmethod(lambda _: datetime.now(KST).timetuple())
