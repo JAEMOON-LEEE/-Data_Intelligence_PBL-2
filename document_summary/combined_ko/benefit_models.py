@@ -1,3 +1,4 @@
+# 실제 이벤트 혜택을 언급한 문장을 근거로 혜택 유형별 요약을 만든다.
 """Build the seven all-period, Korean benefit summaries from the annotated review CSV."""
 import argparse
 import csv
@@ -198,6 +199,7 @@ def summarize(decoder, label, spans, ids):
 MODELS = (("textrank_summary", "textrank_evidence"), ("textrank_mmr_summary", "textrank_mmr_evidence"),
           ("review_kobart_summary", "kobart_evidence"))
 
+# 요약 결과의 근거와 리뷰 식별자가 입력에 대응하는지 검증한다.
 def validate_output(path, spans, ids, decoder):
     with path.open(encoding="utf-8-sig", newline="") as stream:
         reader = csv.DictReader(stream, strict=True)

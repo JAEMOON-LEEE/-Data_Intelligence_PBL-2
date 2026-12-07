@@ -1,3 +1,4 @@
+# 공개용 집계·요약·평가 결과를 원본 모집단과 대조해 검증한다.
 """Reconcile the combined Korean release with the source corpus and submitted sentiment scores.
 
 Run with Python/duckdb and --team-repo pointing at the checkout with sentiment/out.
@@ -160,6 +161,7 @@ def months(first, last):
         y, m = y + m//12, m%12 + 1
 
 
+# 원본 자료에서 순위를 재계산하는 데 필요한 집계와 대상을 구성한다.
 def ranking_inputs(p):
     details = table(HERE / "aggregates/specialization_by_procedure.csv", ["region_path", "dept_scope", "procedure"])
     check(len(details) == len(p.procedures) * len(p.by_region), "Incomplete location quotient table")
@@ -431,6 +433,7 @@ def inputs(p, outputs):
     return summary, selected
 
 
+# 배포 검증에 사용할 평가 지표를 확인한다.
 def metrics(selected):
     folder = HERE / "evaluation/results"
     refs = table(folder/"reference_summaries.csv", ["family","key"])

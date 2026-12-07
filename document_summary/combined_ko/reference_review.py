@@ -1,3 +1,4 @@
+# 원문 근거로 평가용 참조 요약을 작성하고 결과 형식과 근거 ID를 검증한다.
 """Generate blind source-grounded references and run an independent AI verification.
 
 The two passes use separate ephemeral read-only Codex sessions. Large dossiers are
@@ -92,6 +93,7 @@ def blocks(rows, chars=20000):
     if block: yield block
 
 
+# 참조에 사용된 그룹 정보와 원문 근거로 재사용 여부를 판별할 서명을 만든다.
 def reference_signature(info, source):
     return digest(json.dumps(info,ensure_ascii=False,sort_keys=True)
                   +json.dumps(source,ensure_ascii=False)+PROMPT_VERSION+AI_MODEL)

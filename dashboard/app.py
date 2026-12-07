@@ -1,3 +1,4 @@
+# Streamlit에서 병원·지역·시술별 감성 집계와 리뷰 요약을 보여준다.
 """병원 리뷰 감성 지도 대시보드 (성형외과·피부과, 리뷰드). 실행: streamlit run dashboard/app.py"""
 import html
 import json
@@ -104,6 +105,7 @@ LAST_MONTH = pd.Timestamp("2026-11-01")   # 마지막으로 다 채워진 달
 
 
 @st.cache_data
+# 대시보드에 필요한 Parquet 집계, 지도 경계, 문서요약 데이터를 읽는다.
 def load(stamp=None):
     # stamp = 데이터 파일 수정 시각. 파일이 바뀌면 캐시를 새로 읽는다
     names = ["agg_hospital", "agg_region_total", "agg_sido_dept", "agg_dept_month", "agg_sido_proc", "agg_sgg_proc",
@@ -329,6 +331,7 @@ def grid_pts(_geo, key, step):
     return gx[keep], gy[keep], code[keep]
 
 
+# 지역 지표를 지도 색상으로 표시하고 선택할 때 볼 정보를 연결한다.
 def korea_map(df, geo, code_col, z, scale, zmin, zmax, zmid, hover_cols, hover_tpl, low, pins=None, h=680, cbar_title="", cbar=None, click=None, popup=None, leader=True, rich=None, side_px=190, balance=False, show_scale=True):
     from plotly.colors import sample_colorscale
     shp = shapes(geo, code_col)

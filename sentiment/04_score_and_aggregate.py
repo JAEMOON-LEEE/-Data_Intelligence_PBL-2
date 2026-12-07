@@ -1,3 +1,4 @@
+# 전체 리뷰에 감성 점수를 부여하고 대시보드가 읽는 집계 파일을 만든다.
 """[4단계] 최종 모델로 전체 리뷰 감성 점수 → 대시보드용 집계 테이블 생성."""
 import argparse
 import json
@@ -29,6 +30,7 @@ if args.model is None and not args.reuse:
     key = json.loads((OUT / "final_model.json").read_text(encoding="utf-8"))["final_model"]
     args.model = {"1_knu": "lr", "2_tfidf_lr": "lr", "3_koelectra": "koelectra", "4_kobert": "kobert"}[key]
     print("final_model.json →", args.model)
+# 원본·전처리 자료와 감성 모델의 입력을 리뷰 ID로 연결한다.
 meta = pd.read_csv(BASE / "raw.csv", dtype=str, keep_default_na=False,
                    usecols=["review_id", "review_ai_score", "review_date", "hospital_id",
                             "hospital_name", "department", "address"])
@@ -142,6 +144,7 @@ def doc_freq(token_lists, weights):
     return c
 
 
+# 리뷰 빈도와 가중치를 활용해 비교 집단을 대표할 키워드를 고른다.
 def top_words(token_lists, weights, k=5, bg=None):
     token_lists = list(token_lists)
     df_g = doc_freq(token_lists, weights)

@@ -1,3 +1,4 @@
+# 병원별 요약 모델 준비, 한국어·영어 요약 생성 및 성능 검증 명령을 제공한다.
 """Run or verify the Korean and English hospital review summaries."""
 
 import argparse
@@ -15,6 +16,7 @@ FIELDS = (
 GENERATION_FIELDS = ("generation_failure_reason", "checkpoint", "model_revision", "generation_settings")
 
 
+# 병원별 리뷰를 읽어 추출형·생성형 결과와 근거 정보를 저장한다.
 def summarize(lang, source, output, threads, hospital_id=None, limit=None):
     import extract
     from generate import (

@@ -1,3 +1,4 @@
+# 원본 리뷰 점수 기반 라벨로 학습·검증·테스트 분할을 만든다.
 """[2단계] 약한 라벨 + 중복 제거 + train/valid/test 분할 (성형외과·피부과 수집본 기준)."""
 import json
 from pathlib import Path
@@ -13,6 +14,7 @@ OUT = HERE / "out"
 FROZEN = HERE / "split_frozen.parquet"
 SAMPLE = HERE.parent / "data" / "labeling" / "human_label_sample.csv"
 
+# 리뷰 토큰에 원본 점수와 진료과를 연결한다.
 tok = pd.read_parquet(OUT / "tokens.parquet")
 score = pd.read_csv(HERE.parent / "raw.csv", usecols=["review_id", "review_ai_score", "department"], dtype={"review_id": str})
 df = tok.merge(score, on="review_id", how="inner")
@@ -24,6 +26,7 @@ df["key"] = df.tokens.map(" ".join)
 log["empty_tokens_dropped"] = int((df.key == "").sum())
 df = df[df.key != ""]
 log["before_dedup"] = len(df)
+# 동일한 토큰열에 서로 다른 라벨이 붙은 경우를 찾아 제외한다.
 conflict = df.groupby("key").label.nunique()
 conflict_keys = set(conflict[conflict > 1].index)
 log["conflicting_keys_dropped"] = len(conflict_keys)

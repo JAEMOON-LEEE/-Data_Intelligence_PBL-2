@@ -1,3 +1,4 @@
+# 고정된 참조 요약과 AI 검토 기록의 무결성을 검사한다.
 """Check the frozen GPT-Sol v2 references and their AI review records."""
 
 import json
@@ -11,6 +12,7 @@ EXPECTED_COUNTS = {"ko": (50, 1733), "en": (24, 61)}
 DECISIONS = {"그대로 채택": "keep", "표현만 수정": "style", "내용 수정": "content"}
 
 
+# 잠금 파일의 해시와 참조·검토 자료의 일치 여부를 확인한다.
 def verify_references():
     lock = json.loads((REFERENCE_DIR / "v2_reference_lock.json").read_text(encoding="utf-8"))
     log = json.loads((REFERENCE_DIR / "validation_run.json").read_text(encoding="utf-8"))

@@ -1,3 +1,4 @@
+# 요약 평가 대상 그룹을 표본 추출하고 참조 작성에 사용할 원문 근거를 준비한다.
 """Blind reference creation and independent verification for the combined Korean experiment."""
 from __future__ import annotations
 
@@ -114,6 +115,7 @@ def stratum(row):
     return row.get("admin_level", row.get("region_level",row.get("level","")))
 
 
+# 그룹 특성별로 표본을 분산해 평가 대상이 한 범주에 편중되는 것을 줄인다.
 def balanced(rows, count):
     strata=defaultdict(list)
     for row in rows:

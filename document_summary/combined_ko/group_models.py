@@ -1,3 +1,4 @@
+# 지역·시술·불만·이벤트 그룹에 대해 추출형과 생성형 리뷰 요약을 만든다.
 """Summarize the five dashboard group types from their complete review-ID manifests.
 
 The shared candidate index keeps Korean sentence offsets and content tokens. For
@@ -165,6 +166,7 @@ class BalancedPool:
         return result
 
 
+# 그룹에 속한 리뷰에서 요약 모델이 사용할 근거 문장을 모은다.
 def collect(db, manifest):
     family = manifest["family"]
     ids = manifest["review_ids"]
@@ -312,6 +314,7 @@ def metadata(manifest, spans, raw_n):
     }
 
 
+# 중간 결과를 SQLite에 저장해 재실행 때 사용할 수 있게 한다.
 def checkpoint_db():
     db=open_db(CACHE/"group_models.sqlite")
     db.execute("PRAGMA journal_mode=WAL")

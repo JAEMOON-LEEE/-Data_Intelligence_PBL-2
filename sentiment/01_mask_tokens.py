@@ -1,3 +1,4 @@
+# 감성 분석에 사용할 본문과 토큰에서 이름을 가리고 Parquet으로 저장한다.
 """[1단계] 이름 마스킹 + 모델 입력 파일 만들기 (성형외과·피부과 수집본)."""
 import json
 from pathlib import Path
@@ -10,6 +11,7 @@ HERE = Path(__file__).resolve().parent
 OUT = HERE / "out"
 OUT.mkdir(exist_ok=True)
 
+# 원본과 영어 번역본을 읽어 마스킹할 본문을 구성한다.
 raw = pd.read_csv(HERE.parent / "raw.csv", dtype=str, keep_default_na=False,
                   usecols=["review_id", "review_text", "department"])
 raw["review_text"] = raw.review_text.where(raw.review_text != "NULL", "")
@@ -27,6 +29,7 @@ if tr_path.exists():
 m = raw.review_text.map(mask_text)
 raw["review_text"], raw["names"] = m.str[0], m.str[1]
 
+# 한국어 전처리 결과에 이름 정보를 연결해 모델 입력 토큰에서도 이름을 가린다.
 pre = pd.read_csv(HERE.parent / "preprocessed_ko.csv", dtype=str, keep_default_na=False,
                   usecols=["review_id", "content_tokens_by_sentence"])
 _tr = HERE.parent / "preprocessed_ko_translated.csv"   # 번역한 영어 리뷰 (collection_preprocessing/merge_translated_en.py)

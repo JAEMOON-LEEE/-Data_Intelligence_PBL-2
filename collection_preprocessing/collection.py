@@ -1,3 +1,4 @@
+# 공개 병원 목록과 리뷰를 수집하고 CSV로 저장한다.
 """Collect the displayed Reviewed plastic surgery and dermatology reviews into raw.csv."""
 
 import argparse
@@ -335,6 +336,7 @@ def single_run(root):
         yield
 
 
+# 완료한 작업과 탐색 위치를 기록해 중단된 수집을 이어갈 수 있게 한다.
 class Checkpoint:
     def __init__(self, path):
         self.path = path
@@ -947,6 +949,7 @@ def collect_assigned(browser, checkpoints, store, assignments):
                 run_hospital(browser, hospital, store, checkpoint, MAX_REVIEWS)
 
 
+# 저장된 리뷰와 체크포인트를 대조해 수집 상태를 집계한다.
 def audit(output, job, checkpoints):
     assignments = job.state.get('assignments', {})
     report, _, counts = inspect_csv(output, DEPARTMENTS, raw=True, hospital_departments=assignments)

@@ -1,3 +1,4 @@
+# 평가 그룹의 참조 요약을 묶음 단위로 작성하고 이미 검증된 결과를 재사용한다.
 """Review small independent dossiers together, with group-specific source IDs."""
 import argparse
 import concurrent.futures
@@ -60,6 +61,7 @@ def ai_batch(groups, drafts=None):
     return answers
 
 
+# 그룹별 캐시를 확인하고 필요한 참조 요약을 생성·검증한다.
 def run_batch(groups):
     groups = [g for g in groups if not valid_cache("validated", g)]
     if not groups:

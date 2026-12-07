@@ -1,3 +1,4 @@
+# 리뷰에서 실제로 받은 이벤트 혜택을 유형별로 판별한다.
 """Rules shared by Korean review preprocessing and benefit-specific sentence selection."""
 import re
 
@@ -137,6 +138,7 @@ def _candidate_matches(pattern, clause):
         start = match.start() + 1
 
 
+# 문장 안의 혜택 표현과 실제 수령 맥락을 확인해 해당 유형을 고른다.
 def rule_benefits(text):
     if not _BENEFIT_CUE.search(text):
         return set()

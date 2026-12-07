@@ -1,3 +1,4 @@
+# 이전 대시보드 실험의 그룹별 리뷰 요약과 기간별 부정률을 생성한다.
 """[5단계] 이전 실험의 묶음별 리뷰 요약과 최근 6개월 부정률 집계를 생성한다.
 
 현재 대시보드의 최종 요약 모델은 TextRank+MMR이다. 화면은 document_summary/combined_ko/results의 textrank_mmr_summary 열을 읽는다.
@@ -86,6 +87,7 @@ def sentences(row):
     return out
 
 
+# 문장 중요도와 중복 정도를 함께 고려해 원문 문장을 선택한다.
 def textrank_mmr(group: pd.DataFrame, k=K):
     g = group.sort_values("date", ascending=False).head(MAX_REVIEWS)
     cand = [c for row in g.itertuples() for c in sentences(row)]
@@ -126,6 +128,7 @@ if args.model == "kobart":
     decoder = FocusDecoder("ko", args.threads, ktok)
 
 
+# 선택한 원문 리뷰를 KoBART 입력으로 구성해 생성형 요약을 만든다.
 def kobart(group: pd.DataFrame, key: str):
     """TextRank 중요도로 대표 리뷰 40건을 고른 뒤 팀의 KoBART FocusDecoder 로 요약."""
     global short_decoder

@@ -1,3 +1,4 @@
+# 병원 주소를 대시보드에서 사용하는 시도·시군구 코드로 변환한다.
 """주소 → 시도/시군구 코드 매핑 (통계청 2018 행정구역 경계 GeoJSON 기준)."""
 import json
 from pathlib import Path
@@ -19,6 +20,7 @@ GWANGJU_GU = {"동구", "서구", "남구", "북구", "광산구"}
 INCHEON_2026 = {"서해구": "서구", "검단구": "서구", "영종구": "중구", "제물포구": "동구"}
 
 
+# 행정구역 코드와 표시 이름을 지도 데이터에서 읽는다.
 def load_tables():
     sgg = json.loads(GJ_SGG.read_text(encoding="utf-8"))
     sido = json.loads(GJ_SIDO.read_text(encoding="utf-8"))

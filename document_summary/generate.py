@@ -1,3 +1,4 @@
+# 한국어 KoBART와 영어 BART를 준비하고 리뷰 근거로 생성형 요약을 만든다.
 """Generate hospital review summaries using pinned review checkpoints."""
 
 import hashlib
@@ -74,6 +75,7 @@ def checkpoint_metadata(lang):
             "weights_sha256": REVIEW_WEIGHTS[lang]}
 
 
+# 저장된 모델 체크포인트가 대상 언어와 설정에 맞는지 확인한다.
 def validate_checkpoint(directory, lang):
     metadata = json.loads((directory / "checkpoint.json").read_text(encoding="utf-8"))
     if metadata != checkpoint_metadata(lang) or not all(
@@ -310,6 +312,7 @@ class Focus:
     source: list = field(default_factory=list)
 
 
+# 선택한 리뷰 근거에 맞춰 생성형 요약을 구성한다.
 class FocusDecoder(Generator):
     def __init__(self, language, threads, tokenizer):
         super().__init__(language, threads, REVIEW_MODELS[language], FOCUS_SETTINGS)

@@ -1,3 +1,4 @@
+# 모델 요약과 원문 근거를 비교해 평가 표본의 오류를 검토하고 기록한다.
 """Blind each model's name and grade its summary against processed source reviews.
 
 The hospital results are handled in score_combined.py; this job audits the five
@@ -65,6 +66,7 @@ def terms(s):
     return set(re.findall(r"[가-힣a-zA-Z0-9]{2,}", s.casefold()))
 
 
+# 검토할 모델 출력과 해당 출력의 원문 근거를 묶는다.
 def select_dossier(sample, group, pred, corpus, packet):
     ids = group["review_ids"]
     targets = group["eligible_spans"] if group["family"] in ("regional_procedure", "hospital_procedure") else {}
@@ -238,6 +240,7 @@ def follow(family, workers):
         print("audited or reused",family,len(handled),"/",len(sampled),flush=True)
 
 
+# 검토 결과의 누락과 원본 연결 상태를 확인한다.
 def verify(families, checkpoint=False):
     """Validate output text, inspected IDs and cited IDs against immutable source memberships."""
     stats={}

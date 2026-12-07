@@ -1,3 +1,4 @@
+# 영어 리뷰를 선별하고 개인정보를 마스킹해 모델용 본문과 토큰을 만든다.
 """Prepare the English review CSV in the column order of the previous English dataset."""
 
 import argparse
@@ -117,6 +118,7 @@ def clean_tokens(doc):
     return " ".join(words)
 
 
+# 원본 CSV에서 대상 리뷰를 판별하고 변환한 행을 순서대로 제공한다.
 def selected_rows(source, report, hospital_pattern=None, people_by_hospital=None):
     is_english = make_english_filter()
     review_ids = set()

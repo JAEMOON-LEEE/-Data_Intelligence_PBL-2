@@ -1,3 +1,4 @@
+# 언어별 토큰화로 병원 요약의 ROUGE 점수를 계산하고 집계한다.
 """Calculate and verify ROUGE for the released hospital summaries."""
 
 import math
@@ -26,6 +27,7 @@ class KiwiTokens:
         ]
 
 
+# 한국어와 영어에 맞는 토큰화 방식으로 ROUGE 평가기를 초기화한다.
 def make_scorer(lang):
     from rouge_score import rouge_scorer, tokenizers
 
@@ -85,6 +87,7 @@ def aggregate(rows):
     return ordered
 
 
+# 요약과 참조를 병원별로 비교하고 점수표를 생성하거나 저장본을 확인한다.
 def evaluate(references, output, check_saved=False):
     frozen_audit = index_rows(read_csv(RESULTS / "evaluation_by_hospital.csv"),
                              "language", "hospital_id", "model")

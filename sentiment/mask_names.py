@@ -1,3 +1,4 @@
+# 리뷰 본문과 토큰에 남아 있는 이름을 감성 분석 입력에서 가린다.
 """리뷰 본문 속 사람 이름(의료진·직원) 가리기."""
 import re
 
@@ -35,6 +36,7 @@ def mask_text(text: str):
     return PAT.sub(rep, text), names
 
 
+# 본문에서 찾은 이름이 토큰열에도 남아 있으면 마스킹한다.
 def mask_tokens(tokens, names):
     if not names:
         return list(tokens)

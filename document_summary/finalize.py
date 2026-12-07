@@ -1,3 +1,4 @@
+# 요약 명령이 공유하는 CSV 열 정의, 파일 해시 계산, CSV 입출력을 제공한다.
 """CSV I/O shared by the document summary commands."""
 
 import csv
@@ -41,6 +42,7 @@ def index_rows(rows, *fields):
     return indexed
 
 
+# 임시 파일에 기록하고 저장이 완료되면 대상 CSV를 교체한다.
 def save_csv(path, rows, fields):
     path.parent.mkdir(parents=True, exist_ok=True)
     with NamedTemporaryFile(

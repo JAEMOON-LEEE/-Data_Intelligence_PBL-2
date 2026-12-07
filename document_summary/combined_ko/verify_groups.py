@@ -1,3 +1,4 @@
+# 그룹 집계와 그룹에 속한 리뷰가 원본 자료와 일치하는지 검증한다.
 """Independently compare persisted group membership with review rows and sentiment scores."""
 import argparse
 import hashlib
@@ -10,6 +11,7 @@ import duckdb
 from groups import END, HERE, ROOT, START, csv_rows, region_paths
 
 
+# 그룹별 산출물의 구성과 참조하는 리뷰를 대조한다.
 def verify(directory, repo):
     original = {
         r["review_id"]: (r["hospital_id"], r["department"], region_paths(r["address"]),

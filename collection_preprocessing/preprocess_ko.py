@@ -1,3 +1,4 @@
+# 한국어 리뷰의 개인정보를 마스킹하고 형태소·문장 정보와 이벤트 혜택을 기록한다.
 """한국어 리뷰의 문장·형태소와 리뷰에 기록된 수령 혜택을 전처리한다.
 
 event_type은 복수 혜택을 |로 구분한다. benefit_*는 리뷰당 0/1이며
@@ -514,6 +515,7 @@ def morph_sentence_text(text, start, end, spans):
     return normalize("".join(parts))
 
 
+# 형태소 분석 결과를 CSV에 저장할 문장별 본문과 토큰으로 구성한다.
 def encode_sentences(text, sentences):
     if not sentences:
         raise ValueError("Kiwi returned no sentences for a Korean review")
@@ -825,6 +827,7 @@ def refresh_benefits(path, decisions):
         temp.unlink(missing_ok=True)
 
 
+# 저장된 행의 형식과 혜택 판정이 입력 기준에 맞는지 검증한다.
 def verify_csv(path, hospital_pattern, benefit_decisions):
     columns = KO_OUTPUT_FIELDS
     ids = set()

@@ -1,3 +1,4 @@
+# 원본 CSV에서 이모지 전용 리뷰를 선별·정규화해 별도 CSV로 저장한다.
 """원본 리뷰에서 이모지 전용 반응을 선별해 별도 CSV로 저장한다."""
 
 import argparse
@@ -86,6 +87,7 @@ def source_rows(path):
             yield row
 
 
+# 출력의 스키마와 이모지 전용 판정이 일치하는지 검사한다.
 def verify_emoji_csv(path):
     departments = Counter()
     ids = set()

@@ -1,3 +1,4 @@
+# 감성 추이 그래프의 특정 지점에 붙일 리뷰 근거와 설명을 만든다.
 """Build Korean trend annotations from the dashboard's TextRank+MMR evidence.
 
 Run with --points and --reviews in the project's Korean preprocessing environment.
@@ -141,6 +142,7 @@ def read_reviews(path, points):
     return groups
 
 
+# 해당 시점과 그룹의 리뷰에서 설명에 활용할 근거를 고른다.
 def select_evidence(kiwi, key, reviews):
     hospital_pattern = prep.hospital_name_pattern(review["병원"] for review in reviews)
     reviews = sorted(reviews, key=lambda review: review["review_id"])

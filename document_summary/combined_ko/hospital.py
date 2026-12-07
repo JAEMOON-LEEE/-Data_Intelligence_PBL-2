@@ -1,3 +1,4 @@
+# 한국어 원문과 영어 리뷰 번역문을 결합하고 병원별 요약을 생성·검증한다.
 """Build the translated Korean analysis corpus and resume the changed hospital summaries.
 
 Run with the project's reviewed-summary environment:
@@ -125,6 +126,7 @@ def prepare_translations(input_dir):
     return records, audit
 
 
+# 번역 처리 결과와 한국어 전처리본을 통합 말뭉치로 구성한다.
 def build_corpus(input_dir=ROOT):
     translated, audit = prepare_translations(input_dir)
     seen, counts, event_counts = set(), Counter(), Counter()
@@ -221,6 +223,7 @@ def inference_result(hid, items, handle, names, decoder, short, tokenizer, threa
     return r,short
 
 
+# 병원별 요약 결과의 리뷰 근거가 해당 병원의 입력과 일치하는지 확인한다.
 def validate_record(r, reviews):
     ids,body=source_hashes(reviews)
     require((ids,body)==(r["source_review_ids_sha256"],r["source_content_sha256"]),"Stale cache content")

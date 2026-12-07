@@ -1,3 +1,4 @@
+# 생성형 요약을 얻지 못한 그룹을 찾아 원문 근거로 다시 생성한다.
 """Retry abstained KoBART summaries using short, observed source prefixes.
 
 Each retry conditions the same review-tuned model on a source sentence or a
@@ -59,6 +60,7 @@ def decode(decoder, windows):
     return hyps
 
 
+# 선택한 근거 구간에서 생성 가능한 대안을 모은다.
 def get_options(decoder,spans,indices,family):
     windows = [(i,part) for i in indices for part in focus_texts(family,spans[i].text)]
     options=[]

@@ -1,3 +1,4 @@
+# 통합 리뷰를 지역·시술·불만·이벤트 기준으로 묶고 요약용 멤버십과 통계를 만든다.
 """Build the review ID populations behind summaries and dashboard statistics."""
 
 import argparse
@@ -243,6 +244,7 @@ def group(family, key, reviews, meta, spans=None, complete=True):
             "status":status,"coverage_complete":int(complete),"review_ids":ids,"eligible_spans":spans or {}}
 
 
+# 리뷰의 지역과 시술 속성으로 그룹을 구성할 인덱스를 만든다.
 def index_reviews(reviews, geo):
     regions, hosp_proc, monthly = defaultdict(list), defaultdict(list), defaultdict(list)
     cross = Counter()
@@ -404,6 +406,7 @@ def aggregate_row(record):
     return {k:v for k,v in record.items() if k not in ("review_ids","eligible_spans")}
 
 
+# 그룹별 집계와 모델 입력 목록을 작성한다.
 def build(args):
     if not (args.team_repo / "sentiment" / "procedures.py").exists():
         raise ValueError("Supply --team-repo with the project checkout containing sentiment/ and data/external/")

@@ -1,3 +1,4 @@
+# 이벤트 혜택을 실제로 받은 표현과 단순 언급을 규칙이 구분하는지 검증한다.
 """Regression checks for actual receipt of benefits mentioned in reviews."""
 
 import unittest
@@ -5,6 +6,7 @@ import unittest
 from benefit_rules import rule_benefits
 
 
+# 여러 표현에 대해 기대하는 혜택 유형을 단위 테스트로 비교한다.
 class BenefitReceiptTests(unittest.TestCase):
     def test_inquiry_refusal_or_unused_offer_has_no_benefit(self):
         statements = (

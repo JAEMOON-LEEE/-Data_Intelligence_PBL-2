@@ -1,3 +1,4 @@
+# 병원 리뷰에서 TextRank와 TextRank+MMR로 대표 문장을 추출한다.
 """Extract TextRank and TextRank + MMR summaries from preprocessed reviews."""
 
 import csv
@@ -40,6 +41,7 @@ def byte_lines(handle):
         yield raw_line.decode("utf-8")
 
 
+# 병원별 리뷰의 파일 위치를 인덱싱해 필요한 원문을 찾아 읽는다.
 def index_groups(path, lang):
     # The byte offsets also work for quoted CSV fields that span multiple lines.
     groups = defaultdict(list)
@@ -179,6 +181,7 @@ def pick(scores, keys, used=()):
     excluded = {keys[i] for i in used}
     return next((int(i) for i in np.argsort(-np.round(scores, 12), kind="stable") if keys[i] not in excluded), None)
 
+# 문장 대표성과 이미 뽑은 문장과의 중복을 고려해 요약을 구성한다.
 def summarize(candidates, generic, baseline):
     keys = [canonical(c[2]) for c in candidates]
     bags = [c[3] for c in candidates]

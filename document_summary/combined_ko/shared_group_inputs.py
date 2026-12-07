@@ -1,3 +1,4 @@
+# 비교 대상 모델의 그룹별 입력 근거를 맞추고 공통 입력 정보를 기록한다.
 """Make every Korean group model consume the same retained source sentences."""
 
 import json
@@ -22,6 +23,7 @@ def common_metadata(row, spans, actual_positions):
         row[field] = signature
 
 
+# 그룹의 공통 근거를 구성하고 결과와 입력 출처를 연결한다.
 def align(db,corpus,read,family,sha,version,decoder,threads):
     queued=[]
     changed=0

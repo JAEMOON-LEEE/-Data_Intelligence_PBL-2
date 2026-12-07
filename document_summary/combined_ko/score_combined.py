@@ -1,3 +1,4 @@
+# 통합 요약 결과를 참조 요약과 비교해 지표를 집계하고 공개 평가표를 검증한다.
 """Recalculate Kiwi ROUGE and join independently recorded AI judgments for six tasks."""
 import argparse
 import csv
@@ -73,6 +74,7 @@ def load_audits(sample,legacy):
     return {r["model"]:r for r in result["judgments"]}
 
 
+# 평가 표본별 모델 결과와 참조를 연결해 그룹별 점수를 계산한다.
 def score_families(families,allow_partial):
     scorer,tokenizer=make_scorer("ko"); self_check(scorer,tokenizer,"ko")
     old=unique(read_csv(BASE/"reference_validation_v2"/"reference_summaries_ko.csv"),["hospital_id"])

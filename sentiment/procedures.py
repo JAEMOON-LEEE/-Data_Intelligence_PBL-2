@@ -1,3 +1,4 @@
+# 리뷰에 언급된 시술을 태깅하고 지역 특화도와 병원별 시술 순위를 계산한다.
 """성형외과 리뷰 → 시술 태깅 + 지역별 시술 특화도 계산."""
 import re
 
@@ -53,6 +54,7 @@ def tag_procedures(text: str) -> list:
     return [p for p in PROCEDURES if p in found]
 
 
+# 그룹의 시술 언급 비중을 전국 비중과 비교한다.
 def specialization(long: pd.DataFrame, tagged: pd.DataFrame, keys: list) -> pd.DataFrame:
     """지역별 시술 특화도. 긍정 리뷰(pred_neg == 0)만으로 계산한다.
 
@@ -95,6 +97,7 @@ def wilson_lower(pos, n, z=1.96):
     return np.where(n > 0, (centre - margin) / den, 0.0)
 
 
+# 최소 언급 건수를 만족하는 병원을 시술별로 순위화한다.
 def hospital_ranking(long: pd.DataFrame, min_n: int = 10) -> pd.DataFrame:
     """병원 × 시술 만족도 순위. 그 시술을 언급한 리뷰가 min_n 건 이상인 병원만, 긍정률 Wilson 하한으로 순위를 매긴다."""
     g = long.groupby(["hospital_id", "procedure"], observed=True).agg(

@@ -1,3 +1,4 @@
+# 그룹 요약의 모델 입력, 근거 문장과 결과 파일이 일치하는지 검사한다.
 """Verify dashboard summary joins, source evidence, event coverage and output counts."""
 
 import csv
@@ -10,6 +11,7 @@ from finalize import file_hash
 from shared_group_inputs import MODEL_HASH_FIELDS, PROTOCOL
 
 
+# 그룹 유형별로 공개 요약을 말뭉치 및 입력 기록과 대조한다.
 def verify_family(family, corpus):
     manifest_path=MANIFESTS/f"{family}.jsonl"
     summary_path=RESULTS/f"summary_{FAMILIES[family]}.csv"

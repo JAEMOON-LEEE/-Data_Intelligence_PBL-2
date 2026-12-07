@@ -1,3 +1,4 @@
+# 검토를 거친 참조 요약과 판정 기록을 평가용 파일로 반영한다.
 """Publish a separately authored and source-checked AI reference checkpoint."""
 import argparse
 import concurrent.futures
@@ -70,6 +71,7 @@ def record(decision):
     publish(tag)
 
 
+# 작성한 참조 요약과 검토 기록 사이의 연결을 확인한다.
 def verify_authored(tag):
     group=load_group(tag)
     if (WORK/"validated"/(tag+".json")).is_file():
